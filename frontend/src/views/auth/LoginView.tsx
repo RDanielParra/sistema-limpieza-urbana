@@ -1,0 +1,232 @@
+import {
+  AlertCircle,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  LogIn,
+  User,
+} from 'lucide-react'
+import logoHorizontal from '../../assets/logonld.png'
+import logoVertical from '../../assets/logonldvertical.png'
+import { useLoginController } from '../../controllers/useLoginController'
+import { ThemeToggleButton } from '../components/ThemeToggleButton'
+
+export function LoginView() {
+  const {
+    formState,
+    formAction,
+    isPending,
+    showPassword,
+    togglePasswordVisibility,
+    usernameInputRef,
+    passwordInputRef,
+  } = useLoginController()
+
+  return (
+    <div className="min-h-screen flex flex-col bg-blanco dark:bg-dark-canvas transition-colors duration-200">
+      {/* Franja superior institucional */}
+      <div className="h-1.5 w-full bg-guindo-900 dark:bg-guindo-800" />
+      <div className="h-0.5 w-full bg-dorado-500 dark:bg-dorado-500/60" />
+
+      <div className="flex-1 flex flex-col lg:flex-row">
+        {/* Panel izquierdo: limpio en claro, obsidiana cálida en oscuro */}
+        <aside className="hidden lg:flex lg:w-[46%] bg-blanco dark:bg-dark-canvas flex-col justify-between px-14 py-12 transition-colors duration-200">
+          <div className="flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.18em] text-gris-500 dark:text-dorado-300">
+            <span className="h-2 w-2 rotate-45 bg-dorado-500 dark:bg-dorado-400 inline-block" />
+            <span>Secretaría de Servicios Públicos Primarios</span>
+          </div>
+
+          <div className="my-auto flex flex-col items-center text-center gap-7 max-w-md mx-auto">
+            {/* En modo claro usa el vertical sobre blanco; en modo oscuro usa el PNG transparente en blanco institucional */}
+            <img
+              src={logoVertical}
+              alt="Gobierno de Nuevo Laredo 2024 - 2027"
+              className="block dark:hidden h-48 w-auto object-contain select-none"
+            />
+            <img
+              src={logoHorizontal}
+              alt="Gobierno de Nuevo Laredo 2024 - 2027"
+              className="hidden dark:block h-28 w-auto object-contain select-none brightness-0 invert opacity-95"
+            />
+
+            <div className="h-0.5 w-20 bg-dorado-500 dark:bg-dorado-400/70" />
+
+            <div className="space-y-3">
+              <h1 className="text-3xl xl:text-4xl font-bold tracking-tight text-guindo-900 dark:text-dark-text leading-tight">
+                Limpieza de Calles y Descacharrización
+              </h1>
+              <p className="text-sm xl:text-base text-gris-700 dark:text-dark-muted leading-relaxed">
+                Sistema de gestión operativa para el control de reportes
+                mensuales de cuadrillas y consulta estadística.
+              </p>
+            </div>
+          </div>
+
+          <footer className="pt-6 border-t border-gris-200 dark:border-dark-border flex items-center justify-between text-xs text-gris-500 dark:text-dark-muted">
+            <span>Gobierno Municipal de Nuevo Laredo</span>
+            <span className="font-semibold text-dorado-700 dark:text-dorado-300">
+              2024 – 2027
+            </span>
+          </footer>
+        </aside>
+
+        {/* Panel derecho guindo profundo (en oscuro mantiene el guindo regio, no gris apagado) */}
+        <main className="relative flex-1 bg-gradient-to-br from-guindo-900 via-guindo-900 to-guindo-950 dark:from-[#5d1530] dark:via-[#450e23] dark:to-[#270713] lg:border-l-2 border-dorado-500 dark:border-dorado-400/40 flex flex-col items-center justify-center p-6 sm:p-10 lg:p-16 overflow-hidden transition-colors duration-200">
+          {/* Control de tema claro/oscuro */}
+          <div className="absolute top-5 right-5 z-20">
+            <ThemeToggleButton variant="on-dark" />
+          </div>
+
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full border border-dorado-400/15"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-28 -left-28 h-80 w-80 rounded-full border border-dorado-400/15"
+          />
+
+          <div className="relative z-10 w-full max-w-md space-y-6">
+            <section className="bg-blanco dark:bg-dark-surface/95 dark:backdrop-blur-sm rounded-2xl shadow-2xl border border-dorado-500/30 dark:border-dorado-400/25 overflow-hidden transition-colors duration-200">
+              {/* Encabezado compacto con logo transparente en móvil/tablet */}
+              <div className="lg:hidden px-7 pt-7 pb-4 border-b border-gris-200 dark:border-dark-border flex flex-col items-center text-center gap-2">
+                <img
+                  src={logoHorizontal}
+                  alt="Gobierno de Nuevo Laredo 2024 - 2027"
+                  className="h-12 w-auto object-contain select-none dark:brightness-0 dark:invert dark:opacity-95"
+                />
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-dorado-700 dark:text-dorado-300">
+                  Secretaría de Servicios Públicos Primarios
+                </p>
+                <p className="text-xs font-semibold text-guindo-900 dark:text-dark-text">
+                  Limpieza de Calles y Descacharrización
+                </p>
+              </div>
+
+              <div className="p-7 sm:p-9 space-y-6">
+                <header className="space-y-1.5">
+                  <span className="inline-block text-[11px] font-semibold uppercase tracking-[0.16em] text-dorado-700 dark:text-dorado-300">
+                    Portal de acceso
+                  </span>
+                  <h2 className="text-2xl font-bold text-gris-900 dark:text-dark-text tracking-tight">
+                    Iniciar sesión
+                  </h2>
+                  <p className="text-sm text-gris-500 dark:text-dark-muted">
+                    Ingresa tu nombre de usuario y contraseña.
+                  </p>
+                </header>
+
+                {formState.error && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2.5 rounded-lg border border-guindo-700/30 dark:border-guindo-600/60 bg-guindo-50 dark:bg-guindo-950/70 px-3.5 py-3 text-sm text-guindo-900 dark:text-guindo-100"
+                  >
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-guindo-900 dark:text-dorado-300" />
+                    <span>{formState.error}</span>
+                  </div>
+                )}
+
+                <form action={formAction} className="space-y-5" noValidate>
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="username"
+                      className="block text-sm font-medium text-gris-800 dark:text-dark-text/90"
+                    >
+                      Nombre de usuario
+                    </label>
+                    <div className="relative">
+                      <User className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gris-500 dark:text-dark-muted" />
+                      <input
+                        ref={usernameInputRef}
+                        id="username"
+                        name="username"
+                        type="text"
+                        autoComplete="username"
+                        defaultValue={formState.lastUsername}
+                        disabled={isPending}
+                        placeholder="Ingresa tu nombre de usuario"
+                        aria-invalid={formState.fieldError === 'username'}
+                        className={`w-full rounded-lg border bg-blanco dark:bg-dark-canvas pl-10 pr-3.5 py-2.5 text-sm text-gris-900 dark:text-dark-text placeholder:text-gris-500/70 dark:placeholder:text-dark-muted/60 transition-colors focus:outline-none focus:ring-2 focus:ring-dorado-500/40 focus:border-guindo-900 dark:focus:border-dorado-400 disabled:bg-gris-100 dark:disabled:bg-dark-elevated disabled:cursor-not-allowed ${
+                          formState.fieldError === 'username'
+                            ? 'border-guindo-800 dark:border-guindo-600'
+                            : 'border-gris-300 dark:border-dark-border'
+                        }`}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="password"
+                      className="block text-sm font-medium text-gris-800 dark:text-dark-text/90"
+                    >
+                      Contraseña
+                    </label>
+                    <div className="relative">
+                      <Lock className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gris-500 dark:text-dark-muted" />
+                      <input
+                        ref={passwordInputRef}
+                        id="password"
+                        name="password"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete="current-password"
+                        disabled={isPending}
+                        placeholder="Ingresa tu contraseña"
+                        aria-invalid={formState.fieldError === 'password'}
+                        className={`w-full rounded-lg border bg-blanco dark:bg-dark-canvas pl-10 pr-11 py-2.5 text-sm text-gris-900 dark:text-dark-text placeholder:text-gris-500/70 dark:placeholder:text-dark-muted/60 transition-colors focus:outline-none focus:ring-2 focus:ring-dorado-500/40 focus:border-guindo-900 dark:focus:border-dorado-400 disabled:bg-gris-100 dark:disabled:bg-dark-elevated disabled:cursor-not-allowed ${
+                          formState.fieldError === 'password'
+                            ? 'border-guindo-800 dark:border-guindo-600'
+                            : 'border-gris-300 dark:border-dark-border'
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={togglePasswordVisibility}
+                        disabled={isPending}
+                        aria-label={
+                          showPassword
+                            ? 'Ocultar contraseña'
+                            : 'Mostrar contraseña'
+                        }
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-gris-500 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text hover:bg-gris-100 dark:hover:bg-dark-elevated transition-colors cursor-pointer"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isPending}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-guindo-900 hover:bg-guindo-800 active:bg-guindo-950 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco font-semibold text-sm py-2.5 px-4 shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 dark:focus:ring-offset-dark-surface focus:ring-dorado-500 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    {isPending ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Verificando acceso...</span>
+                      </>
+                    ) : (
+                      <>
+                        <LogIn className="h-4 w-4" />
+                        <span>Entrar al sistema</span>
+                      </>
+                    )}
+                  </button>
+                </form>
+              </div>
+            </section>
+
+            <p className="text-center text-xs text-blanco/80">
+              Acceso exclusivo para personal autorizado.
+            </p>
+          </div>
+        </main>
+      </div>
+    </div>
+  )
+}
