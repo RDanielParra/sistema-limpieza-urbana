@@ -2,13 +2,13 @@ import {
   AlertCircle,
   BarChart3,
   Clock,
-  FlaskConical,
   GitCompareArrows,
   RefreshCw,
   Search,
   X,
 } from 'lucide-react'
 import { useState } from 'react'
+import { useSlidingIndicator } from '../../core/hooks/useSlidingIndicator'
 import { EstadisticasProvider } from '../context/EstadisticasProvider'
 import { useEstadisticasController } from '../hooks/useEstadisticasController'
 import { getMetricaConfig } from '../models/estadisticas.model'
@@ -22,13 +22,25 @@ import { EstadisticasSeriesChart } from './EstadisticasSeriesChart'
 
 type DashboardViewMode = 'general' | 'comparar' | 'buscar'
 
+const DASHBOARD_TABS: readonly {
+  id: DashboardViewMode
+  label: string
+  icon: typeof BarChart3
+}[] = [
+  { id: 'general', label: 'Resumen general', icon: BarChart3 },
+  { id: 'comparar', label: 'Comparar periodos', icon: GitCompareArrows },
+  { id: 'buscar', label: 'Buscar ubicación / folio', icon: Search },
+] as const
+
 function EstadisticasDashboardContent() {
-  const {
-    state,
-    refreshDashboard,
-    clearErrors,
-  } = useEstadisticasController()
+  const { state, refreshDashboard, clearErrors } = useEstadisticasController()
   const [viewMode, setViewMode] = useState<DashboardViewMode>('general')
+
+  const {
+    containerRef: viewTabsRef,
+    registerItem: registerViewTab,
+    metrics: viewIndicator,
+  } = useSlidingIndicator<DashboardViewMode>(viewMode)
 
   const activeError = state.errorDashboard ?? state.errorRegistros
   const metricaConfig = getMetricaConfig(state.metricaActiva)
@@ -44,15 +56,9 @@ function EstadisticasDashboardContent() {
               <BarChart3 className="h-5 w-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-dorado-700 dark:text-dorado-300">
-                  Tablero de indicadores operativos
-                </span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-dorado-100/90 dark:bg-dorado-500/15 text-dorado-700 dark:text-dorado-300 border border-dorado-500/40">
-                  <FlaskConical className="h-2.5 w-2.5" />
-                  <span>Datos simulados</span>
-                </span>
-              </div>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-dorado-700 dark:text-dorado-300">
+                Tablero de indicadores operativos
+              </span>
               <h1 className="text-2xl font-bold text-gris-900 dark:text-dark-text">
                 Estadísticas Operativas
               </h1>
@@ -75,7 +81,7 @@ function EstadisticasDashboardContent() {
                 type="button"
                 disabled={state.isLoadingDashboard}
                 onClick={() => void refreshDashboard()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-guindo-900 hover:bg-guindo-800 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco px-4 py-2 text-xs font-semibold shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-guindo-900 hover:bg-guindo-800 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco px-4 py-2 text-xs font-semibold shadow-xs transition-all duration-150 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${
@@ -90,55 +96,52 @@ function EstadisticasDashboardContent() {
 
         <div className="px-5 sm:px-6 py-2.5 border-t border-gris-300/80 dark:border-dark-border bg-gris-100/75 dark:bg-dark-canvas/45 flex flex-wrap items-center justify-between gap-3">
           <div
+            ref={viewTabsRef}
             role="tablist"
             aria-label="Secciones del módulo de estadísticas"
-            className="inline-flex flex-wrap rounded-xl bg-blanco dark:bg-dark-surface p-1 border border-gris-300 dark:border-dark-border shadow-xs gap-0.5"
+            className="relative inline-flex flex-wrap rounded-xl bg-blanco dark:bg-dark-surface p-1 border border-gris-300 dark:border-dark-border shadow-xs gap-0.5"
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'general'}
-              onClick={() => setViewMode('general')}
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                viewMode === 'general'
-                  ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
-                  : 'text-gris-700 dark:text-dark-muted hover:text-guindo-900 dark:hover:text-dark-text'
-              }`}
-            >
-              <BarChart3 className="h-3.5 w-3.5" />
-              <span>Resumen general</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'comparar'}
-              onClick={() => setViewMode('comparar')}
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                viewMode === 'comparar'
-                  ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
-                  : 'text-gris-700 dark:text-dark-muted hover:text-guindo-900 dark:hover:text-dark-text'
-              }`}
-            >
-              <GitCompareArrows className="h-3.5 w-3.5" />
-              <span>Comparar periodos</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'buscar'}
-              onClick={() => setViewMode('buscar')}
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                viewMode === 'buscar'
-                  ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
-                  : 'text-gris-700 dark:text-dark-muted hover:text-guindo-900 dark:hover:text-dark-text'
-              }`}
-            >
-              <Search className="h-3.5 w-3.5" />
-              <span>Buscar ubicación / folio</span>
-            </button>
+            {viewIndicator.visible && (
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute top-0 left-0 rounded-lg bg-guindo-900 dark:bg-guindo-700 shadow-xs ${
+                  viewIndicator.animated
+                    ? 'transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                    : ''
+                }`}
+                style={{
+                  width: `${viewIndicator.width}px`,
+                  height: `${viewIndicator.height}px`,
+                  transform: `translate3d(${viewIndicator.left}px, ${viewIndicator.top}px, 0)`,
+                }}
+              />
+            )}
+
+            {DASHBOARD_TABS.map((tab) => {
+              const Icon = tab.icon
+              const isActive = viewMode === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  ref={registerViewTab(tab.id)}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setViewMode(tab.id)}
+                  className={`relative z-10 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-200 cursor-pointer ${
+                    isActive
+                      ? 'text-blanco'
+                      : 'text-gris-700 dark:text-dark-muted hover:text-guindo-900 dark:hover:text-dark-text'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{tab.label}</span>
+                </button>
+              )
+            })}
           </div>
 
-          <span className="text-[11px] font-medium text-gris-600 dark:text-dark-muted">
+          <span className="text-[11px] font-medium text-gris-500 dark:text-dark-muted">
             {viewMode === 'general' &&
               'Totales acumulados, evolución temporal adaptable y desglose por categoría.'}
             {viewMode === 'comparar' &&
@@ -169,17 +172,25 @@ function EstadisticasDashboardContent() {
         </div>
       )}
 
-      {viewMode === 'comparar' && <EstadisticasComparativaPanel />}
+      {viewMode === 'comparar' && (
+        <div key="panel-comparar" className="animate-slu-panel-in">
+          <EstadisticasComparativaPanel />
+        </div>
+      )}
 
-      {viewMode === 'buscar' && <EstadisticasBuscadorPanel />}
+      {viewMode === 'buscar' && (
+        <div key="panel-buscar" className="animate-slu-panel-in">
+          <EstadisticasBuscadorPanel />
+        </div>
+      )}
 
       {viewMode === 'general' && (
-        <>
+        <div key="panel-general" className="animate-slu-panel-in space-y-5">
           <EstadisticasFiltersBar />
 
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2 px-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-gris-600 dark:text-dark-muted">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-gris-500 dark:text-dark-muted">
                 Totales acumulados — haz clic en un indicador para enfocar las gráficas
               </span>
               <span className="text-[11px] font-semibold text-guindo-900 dark:text-dorado-300">
@@ -199,7 +210,7 @@ function EstadisticasDashboardContent() {
               <EstadisticasActividadChart />
             </div>
           </div>
-        </>
+        </div>
       )}
     </div>
   )

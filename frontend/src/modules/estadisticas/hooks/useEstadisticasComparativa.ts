@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
 import {
+  formatMesesRangeForAnio,
   formatMesNombre,
   formatWeekRangeLabel,
   getWeekBoundsFromIso,
+  toIsoDate,
+  type DisponibilidadTemporal,
   type EstadisticasFiltroQuery,
   type EstadisticasResponse,
   type PeriodoComparativo,
@@ -24,6 +27,7 @@ export interface ComparativaConfig {
 
 interface ComparativaState {
   config: ComparativaConfig
+  syncedWithData: boolean
   resultadoA: EstadisticasResponse | null
   resultadoB: EstadisticasResponse | null
   isLoading: boolean
@@ -31,6 +35,7 @@ interface ComparativaState {
 }
 
 type ComparativaAction =
+  | { type: 'SYNC_FROM_AVAILABILITY'; payload: ComparativaConfig }
   | { type: 'SET_TIPO'; payload: TipoComparativa }
   | { type: 'UPDATE_CONFIG'; payload: Partial<ComparativaConfig> }
   | { type: 'SWAP_PERIODS' }
@@ -40,25 +45,36 @@ type ComparativaAction =
       payload: { a: EstadisticasResponse; b: EstadisticasResponse }
     }
   | { type: 'FETCH_ERROR'; payload: string }
+  | { type: 'SET_EMPTY' }
 
-const INITIAL_CONFIG: ComparativaConfig = {
-  tipo: 'mes',
-  mesA: 10,
-  anioMesA: 2026,
-  mesB: 9,
-  anioMesB: 2026,
-  semanaA: '2026-10-19',
-  semanaB: '2026-10-12',
-  anioA: 2026,
-  anioB: 2025,
-}
+function buildDefaultConfig(
+  disponibilidad: DisponibilidadTemporal,
+): ComparativaConfig {
+  const now = new Date()
+  const fallbackYear = now.getFullYear()
+  const fallbackMonth = now.getMonth() + 1
+  const fallbackIso = toIsoDate(now)
 
-const INITIAL_STATE: ComparativaState = {
-  config: INITIAL_CONFIG,
-  resultadoA: null,
-  resultadoB: null,
-  isLoading: true,
-  error: null,
+  const latestMonth = disponibilidad.meses[0]
+  const prevMonth = disponibilidad.meses[1] ?? latestMonth
+
+  const latestWeek = disponibilidad.semanas[0]
+  const prevWeek = disponibilidad.semanas[1] ?? latestWeek
+
+  const latestYear = disponibilidad.anios[0] ?? fallbackYear
+  const prevYear = disponibilidad.anios[1] ?? latestYear
+
+  return {
+    tipo: 'mes',
+    mesA: latestMonth?.mes ?? fallbackMonth,
+    anioMesA: latestMonth?.anio ?? fallbackYear,
+    mesB: prevMonth?.mes ?? fallbackMonth,
+    anioMesB: prevMonth?.anio ?? fallbackYear,
+    semanaA: latestWeek?.fechaInicio ?? fallbackIso,
+    semanaB: prevWeek?.fechaInicio ?? fallbackIso,
+    anioA: latestYear,
+    anioB: prevYear,
+  }
 }
 
 function comparativaReducer(
@@ -66,6 +82,15 @@ function comparativaReducer(
   action: ComparativaAction,
 ): ComparativaState {
   switch (action.type) {
+    case 'SYNC_FROM_AVAILABILITY':
+      return {
+        ...state,
+        config: {
+          ...action.payload,
+          tipo: state.config.tipo,
+        },
+        syncedWithData: true,
+      }
     case 'SET_TIPO':
       return {
         ...state,
@@ -109,6 +134,14 @@ function comparativaReducer(
         isLoading: false,
         error: action.payload,
       }
+    case 'SET_EMPTY':
+      return {
+        ...state,
+        resultadoA: null,
+        resultadoB: null,
+        isLoading: false,
+        error: null,
+      }
     default:
       return state
   }
@@ -117,6 +150,7 @@ function comparativaReducer(
 function buildPeriodo(
   config: ComparativaConfig,
   slot: 'A' | 'B',
+  disponibilidad: DisponibilidadTemporal,
   categoriaIds?: number[],
 ): PeriodoComparativo {
   const categorias =
@@ -125,10 +159,14 @@ function buildPeriodo(
   if (config.tipo === 'mes') {
     const mes = slot === 'A' ? config.mesA : config.mesB
     const anio = slot === 'A' ? config.anioMesA : config.anioMesB
-    const filtro: EstadisticasFiltroQuery = { mes, anio, categoriaIds: categorias }
+    const filtro: EstadisticasFiltroQuery = {
+      mes,
+      anio,
+      categoriaIds: categorias,
+    }
     return {
       label: `${formatMesNombre(mes)} ${anio}`,
-      subLabel: `Mes completo`,
+      subLabel: 'Mes completo',
       filtro,
     }
   }
@@ -149,28 +187,63 @@ function buildPeriodo(
   }
 
   const anio = slot === 'A' ? config.anioA : config.anioB
+  const monthsOfYear = disponibilidad.mesesByAnio.get(anio) ?? []
   const filtro: EstadisticasFiltroQuery = { anio, categoriaIds: categorias }
   return {
     label: `Año ${anio}`,
-    subLabel: anio === 2026 ? 'Ene – Oct 2026' : 'Jul – Dic 2025',
+    subLabel: formatMesesRangeForAnio(monthsOfYear, anio),
     filtro,
   }
 }
 
-export function useEstadisticasComparativa(categoriaIds?: number[]) {
-  const [state, dispatch] = useReducer(comparativaReducer, INITIAL_STATE)
+export function useEstadisticasComparativa(
+  categoriaIds: number[] | undefined,
+  disponibilidad: DisponibilidadTemporal,
+) {
+  const [state, dispatch] = useReducer(
+    comparativaReducer,
+    disponibilidad,
+    (initialDisp): ComparativaState => ({
+      config: buildDefaultConfig(initialDisp),
+      syncedWithData: initialDisp.isLoaded,
+      resultadoA: null,
+      resultadoB: null,
+      isLoading: true,
+      error: null,
+    }),
+  )
   const abortRef = useRef<AbortController | null>(null)
 
+  useEffect(() => {
+    if (!disponibilidad.isLoaded || state.syncedWithData) return
+    dispatch({
+      type: 'SYNC_FROM_AVAILABILITY',
+      payload: buildDefaultConfig(disponibilidad),
+    })
+  }, [disponibilidad, state.syncedWithData])
+
   const periodoA = useMemo(
-    () => buildPeriodo(state.config, 'A', categoriaIds),
-    [state.config, categoriaIds],
+    () => buildPeriodo(state.config, 'A', disponibilidad, categoriaIds),
+    [state.config, disponibilidad, categoriaIds],
   )
   const periodoB = useMemo(
-    () => buildPeriodo(state.config, 'B', categoriaIds),
-    [state.config, categoriaIds],
+    () => buildPeriodo(state.config, 'B', disponibilidad, categoriaIds),
+    [state.config, disponibilidad, categoriaIds],
   )
 
+  const hasAvailableData =
+    disponibilidad.isLoaded && disponibilidad.fechas.length > 0
+
   useEffect(() => {
+    if (!disponibilidad.isLoaded) return
+
+    if (!hasAvailableData) {
+      dispatch({ type: 'SET_EMPTY' })
+      return
+    }
+
+    if (!state.syncedWithData) return
+
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
@@ -203,7 +276,13 @@ export function useEstadisticasComparativa(categoriaIds?: number[]) {
     return () => {
       controller.abort()
     }
-  }, [periodoA.filtro, periodoB.filtro])
+  }, [
+    disponibilidad.isLoaded,
+    hasAvailableData,
+    state.syncedWithData,
+    periodoA.filtro,
+    periodoB.filtro,
+  ])
 
   const setTipo = useCallback((tipo: TipoComparativa) => {
     dispatch({ type: 'SET_TIPO', payload: tipo })
@@ -225,6 +304,7 @@ export function useEstadisticasComparativa(categoriaIds?: number[]) {
     resultadoB: state.resultadoB,
     isLoading: state.isLoading,
     error: state.error,
+    hasAvailableData,
     setTipo,
     updateConfig,
     swapPeriods,

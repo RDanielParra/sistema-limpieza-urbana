@@ -21,14 +21,15 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import { useSlidingIndicator } from '../../core/hooks/useSlidingIndicator'
 import { useThemeController } from '../../core/hooks/useThemeController'
 import { useEstadisticasComparativa } from '../hooks/useEstadisticasComparativa'
 import { useEstadisticasController } from '../hooks/useEstadisticasController'
 import {
   ACCIONES_CATALOGO,
-  ANIOS_DISPONIBLES,
   calculatePercentDelta,
   formatCompactEs,
+  formatMesNombre,
   formatMetricaValue,
   formatNumberEs,
   getMetricaConfig,
@@ -192,7 +193,7 @@ function buildSubPeriodComparison(
 
 export function EstadisticasComparativaPanel() {
   const { isDark } = useThemeController()
-  const { state, setMetricaActiva, toggleCategoryFilter } =
+  const { state, disponibilidad, setMetricaActiva, toggleCategoryFilter } =
     useEstadisticasController()
   const colors = getChartThemeColors(isDark)
 
@@ -204,10 +205,17 @@ export function EstadisticasComparativaPanel() {
     resultadoB,
     isLoading,
     error,
+    hasAvailableData,
     setTipo,
     updateConfig,
     swapPeriods,
-  } = useEstadisticasComparativa(state.filtros.categoriaIds)
+  } = useEstadisticasComparativa(state.filtros.categoriaIds, disponibilidad)
+
+  const {
+    containerRef: tipoTabsRef,
+    registerItem: registerTipoTab,
+    metrics: tipoIndicator,
+  } = useSlidingIndicator<TipoComparativa>(config.tipo)
 
   const metricaConfig = getMetricaConfig(state.metricaActiva)
   const colorA = colors.primary
@@ -295,10 +303,27 @@ export function EstadisticasComparativaPanel() {
           </div>
 
           <div
+            ref={tipoTabsRef}
             role="tablist"
             aria-label="Tipo de comparativa"
-            className="inline-flex rounded-xl bg-gris-100 dark:bg-dark-elevated p-1 border border-gris-300 dark:border-dark-border self-start lg:self-auto"
+            className="relative inline-flex rounded-xl bg-gris-100 dark:bg-dark-elevated p-1 border border-gris-300 dark:border-dark-border self-start lg:self-auto"
           >
+            {tipoIndicator.visible && (
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute top-0 left-0 rounded-lg bg-guindo-900 dark:bg-guindo-700 shadow-xs ${
+                  tipoIndicator.animated
+                    ? 'transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                    : ''
+                }`}
+                style={{
+                  width: `${tipoIndicator.width}px`,
+                  height: `${tipoIndicator.height}px`,
+                  transform: `translate3d(${tipoIndicator.left}px, ${tipoIndicator.top}px, 0)`,
+                }}
+              />
+            )}
+
             {(
               [
                 { id: 'mes', label: 'Meses', icon: CalendarDays },
@@ -311,13 +336,14 @@ export function EstadisticasComparativaPanel() {
               return (
                 <button
                   key={tab.id}
+                  ref={registerTipoTab(tab.id)}
                   type="button"
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => setTipo(tab.id)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  className={`relative z-10 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-200 cursor-pointer ${
                     isActive
-                      ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
+                      ? 'text-blanco'
                       : 'text-gris-700 dark:text-dark-muted hover:text-guindo-900 dark:hover:text-dark-text'
                   }`}
                 >
@@ -329,6 +355,11 @@ export function EstadisticasComparativaPanel() {
           </div>
         </div>
 
+        {!hasAvailableData && disponibilidad.isLoaded ? (
+          <div className="rounded-xl border border-dashed border-gris-300 dark:border-dark-border bg-gris-100/50 dark:bg-dark-canvas/40 py-8 px-4 text-center text-xs text-gris-500 dark:text-dark-muted">
+            Aún no hay periodos cargados en la base de datos para comparar.
+          </div>
+        ) : (
         <div className="grid grid-cols-1 lg:grid-cols-11 gap-3 items-center">
           {/* Periodo A */}
           <div className="lg:col-span-5 rounded-xl border-2 border-guindo-900/30 dark:border-guindo-600/60 bg-guindo-50/45 dark:bg-guindo-950/35 p-3.5 space-y-2.5">
@@ -346,36 +377,24 @@ export function EstadisticasComparativaPanel() {
             </div>
 
             {config.tipo === 'mes' && (
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  aria-label="Mes del Periodo A"
-                  value={config.mesA}
-                  onChange={(e) =>
-                    updateConfig({ mesA: Number(e.target.value) })
-                  }
-                  className="rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-canvas px-2.5 py-2 text-xs font-semibold text-gris-900 dark:text-dark-text focus:outline-none focus:border-guindo-900 dark:focus:border-dorado-400"
-                >
-                  {MESES_CATALOGO.map((m) => (
-                    <option key={m.value} value={m.value}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Año del Periodo A"
-                  value={config.anioMesA}
-                  onChange={(e) =>
-                    updateConfig({ anioMesA: Number(e.target.value) })
-                  }
-                  className="rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-canvas px-2.5 py-2 text-xs font-semibold text-gris-900 dark:text-dark-text tabular-nums focus:outline-none focus:border-guindo-900 dark:focus:border-dorado-400"
-                >
-                  {ANIOS_DISPONIBLES.map((anio) => (
-                    <option key={anio} value={anio}>
-                      {anio}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <select
+                aria-label="Mes y año del Periodo A"
+                value={`${config.anioMesA}-${String(config.mesA).padStart(2, '0')}`}
+                onChange={(e) => {
+                  const [anioStr, mesStr] = e.target.value.split('-')
+                  updateConfig({
+                    anioMesA: Number(anioStr),
+                    mesA: Number(mesStr),
+                  })
+                }}
+                className="w-full rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-canvas px-3 py-2 text-xs font-semibold text-gris-900 dark:text-dark-text focus:outline-none focus:border-guindo-900 dark:focus:border-dorado-400"
+              >
+                {disponibilidad.meses.map((item) => (
+                  <option key={item.periodo} value={item.periodo}>
+                    {formatMesNombre(item.mes)} {item.anio}
+                  </option>
+                ))}
+              </select>
             )}
 
             {config.tipo === 'semana' && (
@@ -385,18 +404,19 @@ export function EstadisticasComparativaPanel() {
                 value={config.semanaA}
                 onChange={(iso) => updateConfig({ semanaA: iso })}
                 selectionMode="week"
+                disponibilidad={disponibilidad}
                 defaultViewDate={config.semanaA}
               />
             )}
 
             {config.tipo === 'anio' && (
-              <div className="flex items-center gap-2">
-                {ANIOS_DISPONIBLES.map((anio) => (
+              <div className="flex items-center gap-2 flex-wrap">
+                {disponibilidad.anios.map((anio) => (
                   <button
                     key={anio}
                     type="button"
                     onClick={() => updateConfig({ anioA: anio })}
-                    className={`flex-1 py-2 rounded-lg text-xs font-bold tabular-nums transition-colors cursor-pointer ${
+                    className={`flex-1 min-w-[84px] py-2 rounded-lg text-xs font-bold tabular-nums transition-colors cursor-pointer ${
                       config.anioA === anio
                         ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
                         : 'bg-blanco dark:bg-dark-canvas border border-gris-300 dark:border-dark-border text-gris-700 dark:text-dark-text hover:border-dorado-500'
@@ -416,7 +436,7 @@ export function EstadisticasComparativaPanel() {
               onClick={swapPeriods}
               title="Intercambiar Periodo A y Periodo B"
               aria-label="Intercambiar Periodo A y Periodo B"
-              className="h-9 w-9 rounded-full border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated text-gris-700 dark:text-dark-text hover:border-dorado-500 hover:text-guindo-900 dark:hover:text-dorado-300 flex items-center justify-center shadow-xs transition-colors cursor-pointer"
+              className="h-9 w-9 rounded-full border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated text-gris-700 dark:text-dark-text hover:border-dorado-500 hover:text-guindo-900 dark:hover:text-dorado-300 flex items-center justify-center shadow-xs transition-all duration-150 active:scale-95 cursor-pointer"
             >
               <ArrowLeftRight className="h-4 w-4" />
             </button>
@@ -438,36 +458,24 @@ export function EstadisticasComparativaPanel() {
             </div>
 
             {config.tipo === 'mes' && (
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  aria-label="Mes del Periodo B"
-                  value={config.mesB}
-                  onChange={(e) =>
-                    updateConfig({ mesB: Number(e.target.value) })
-                  }
-                  className="rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-canvas px-2.5 py-2 text-xs font-semibold text-gris-900 dark:text-dark-text focus:outline-none focus:border-dorado-500"
-                >
-                  {MESES_CATALOGO.map((m) => (
-                    <option key={m.value} value={m.value}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Año del Periodo B"
-                  value={config.anioMesB}
-                  onChange={(e) =>
-                    updateConfig({ anioMesB: Number(e.target.value) })
-                  }
-                  className="rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-canvas px-2.5 py-2 text-xs font-semibold text-gris-900 dark:text-dark-text tabular-nums focus:outline-none focus:border-dorado-500"
-                >
-                  {ANIOS_DISPONIBLES.map((anio) => (
-                    <option key={anio} value={anio}>
-                      {anio}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <select
+                aria-label="Mes y año del Periodo B"
+                value={`${config.anioMesB}-${String(config.mesB).padStart(2, '0')}`}
+                onChange={(e) => {
+                  const [anioStr, mesStr] = e.target.value.split('-')
+                  updateConfig({
+                    anioMesB: Number(anioStr),
+                    mesB: Number(mesStr),
+                  })
+                }}
+                className="w-full rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-canvas px-3 py-2 text-xs font-semibold text-gris-900 dark:text-dark-text focus:outline-none focus:border-dorado-500"
+              >
+                {disponibilidad.meses.map((item) => (
+                  <option key={item.periodo} value={item.periodo}>
+                    {formatMesNombre(item.mes)} {item.anio}
+                  </option>
+                ))}
+              </select>
             )}
 
             {config.tipo === 'semana' && (
@@ -477,19 +485,20 @@ export function EstadisticasComparativaPanel() {
                 value={config.semanaB}
                 onChange={(iso) => updateConfig({ semanaB: iso })}
                 selectionMode="week"
+                disponibilidad={disponibilidad}
                 defaultViewDate={config.semanaB}
                 align="right"
               />
             )}
 
             {config.tipo === 'anio' && (
-              <div className="flex items-center gap-2">
-                {ANIOS_DISPONIBLES.map((anio) => (
+              <div className="flex items-center gap-2 flex-wrap">
+                {disponibilidad.anios.map((anio) => (
                   <button
                     key={anio}
                     type="button"
                     onClick={() => updateConfig({ anioB: anio })}
-                    className={`flex-1 py-2 rounded-lg text-xs font-bold tabular-nums transition-colors cursor-pointer ${
+                    className={`flex-1 min-w-[84px] py-2 rounded-lg text-xs font-bold tabular-nums transition-colors cursor-pointer ${
                       config.anioB === anio
                         ? 'bg-dorado-600 dark:bg-dorado-500 text-blanco shadow-xs'
                         : 'bg-blanco dark:bg-dark-canvas border border-gris-300 dark:border-dark-border text-gris-700 dark:text-dark-text hover:border-dorado-500'
@@ -502,6 +511,21 @@ export function EstadisticasComparativaPanel() {
             )}
           </div>
         </div>
+        )}
+
+        {hasAvailableData &&
+          ((config.tipo === 'mes' && disponibilidad.meses.length < 2) ||
+            (config.tipo === 'semana' && disponibilidad.semanas.length < 2) ||
+            (config.tipo === 'anio' && disponibilidad.anios.length < 2)) && (
+            <p className="text-[11px] text-dorado-700 dark:text-dorado-300 font-medium">
+              {config.tipo === 'mes' &&
+                'Actualmente solo hay 1 mes con registros cargados; cuando subas más meses aparecerán aquí automáticamente.'}
+              {config.tipo === 'semana' &&
+                'Actualmente solo hay 1 semana con registros cargados; cuando subas más semanas podrás contrastarlas aquí.'}
+              {config.tipo === 'anio' &&
+                `Actualmente solo hay datos registrados del año ${disponibilidad.anios[0]}; cuando cargues otro año aparecerá disponible para comparar.`}
+            </p>
+          )}
 
         {/* Categorías filter inside compare mode */}
         <div className="flex items-center gap-2 flex-wrap pt-1 border-t border-gris-200/70 dark:border-dark-border">

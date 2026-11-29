@@ -52,7 +52,7 @@ function buildPageNumbers(
 }
 
 export function EstadisticasBuscadorPanel() {
-  const { state: dashboardState } = useEstadisticasController()
+  const { state: dashboardState, disponibilidad } = useEstadisticasController()
   const {
     query,
     resultado,
@@ -211,7 +211,10 @@ export function EstadisticasBuscadorPanel() {
               placeholder="Cualquier fecha..."
               rangeStart={query.fechaInicio}
               rangeEnd={query.fechaFin}
-              defaultViewDate={query.fechaFin || '2026-10-01'}
+              disponibilidad={disponibilidad}
+              defaultViewDate={
+                query.fechaFin || disponibilidad.minFecha || undefined
+              }
             />
           </div>
 
@@ -224,7 +227,10 @@ export function EstadisticasBuscadorPanel() {
               placeholder="Cualquier fecha..."
               rangeStart={query.fechaInicio}
               rangeEnd={query.fechaFin}
-              defaultViewDate={query.fechaInicio || '2026-10-31'}
+              disponibilidad={disponibilidad}
+              defaultViewDate={
+                query.fechaInicio || disponibilidad.maxFecha || undefined
+              }
             />
           </div>
         </div>

@@ -4,11 +4,12 @@ import {
   LogOut,
   Users,
 } from 'lucide-react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import logoHorizontal from '../../../../assets/logonld.png'
 import { useAuthController } from '../../../auth/hooks/useAuthController'
 import { MODULE_KEYS, type ModuleKey } from '../../../auth/models/auth.model'
 import { useReportesController } from '../../../reportes/hooks/useReportesController'
+import { useSlidingIndicator } from '../../hooks/useSlidingIndicator'
 import { BackgroundUploadBanner } from '../components/BackgroundUploadBanner'
 import { ThemeToggleButton } from '../components/ThemeToggleButton'
 
@@ -27,6 +28,28 @@ export function AppLayout() {
   const { state, allowedModules, logout } = useAuthController()
   const { resetCapture } = useReportesController()
   const navigate = useNavigate()
+  const location = useLocation()
+
+  const activeModuleKey =
+    allowedModules.find(
+      (item) =>
+        location.pathname === item.path ||
+        location.pathname.startsWith(`${item.path}/`),
+    )?.key ?? null
+
+  const modulesDepsKey = allowedModules.map((m) => m.key).join('|')
+
+  const {
+    containerRef: desktopNavRef,
+    registerItem: registerDesktopItem,
+    metrics: desktopIndicator,
+  } = useSlidingIndicator<ModuleKey>(activeModuleKey, modulesDepsKey)
+
+  const {
+    containerRef: mobileNavRef,
+    registerItem: registerMobileItem,
+    metrics: mobileIndicator,
+  } = useSlidingIndicator<ModuleKey>(activeModuleKey, modulesDepsKey)
 
   const handleLogout = () => {
     resetCapture()
@@ -57,26 +80,46 @@ export function AppLayout() {
               </div>
             </div>
 
-            <nav
-              aria-label="Navegación principal"
-              className="hidden lg:flex items-center gap-1.5"
-            >
-              {allowedModules.map((moduleItem) => (
-                <NavLink
-                  key={moduleItem.key}
-                  to={moduleItem.path}
-                  className={({ isActive }) =>
-                    `inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                      isActive
-                        ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
-                        : 'text-gris-700 dark:text-dark-muted hover:text-guindo-900 dark:hover:text-dark-text hover:bg-guindo-50 dark:hover:bg-dark-elevated'
-                    }`
-                  }
-                >
-                  {renderModuleIcon(moduleItem.key)}
-                  <span>{moduleItem.label}</span>
-                </NavLink>
-              ))}
+            <nav aria-label="Navegación principal" className="hidden lg:flex">
+              <div
+                ref={desktopNavRef}
+                className="relative inline-flex items-center gap-1 rounded-xl bg-gris-100/90 dark:bg-dark-canvas/65 border border-gris-300/80 dark:border-dark-border p-1 shadow-2xs"
+              >
+                {desktopIndicator.visible && (
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute top-0 left-0 rounded-lg bg-guindo-900 dark:bg-guindo-700 shadow-xs ${
+                      desktopIndicator.animated
+                        ? 'transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                        : ''
+                    }`}
+                    style={{
+                      width: `${desktopIndicator.width}px`,
+                      height: `${desktopIndicator.height}px`,
+                      transform: `translate3d(${desktopIndicator.left}px, ${desktopIndicator.top}px, 0)`,
+                    }}
+                  />
+                )}
+
+                {allowedModules.map((moduleItem) => {
+                  const isActive = activeModuleKey === moduleItem.key
+                  return (
+                    <NavLink
+                      key={moduleItem.key}
+                      ref={registerDesktopItem(moduleItem.key)}
+                      to={moduleItem.path}
+                      className={`relative z-10 inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors duration-200 whitespace-nowrap ${
+                        isActive
+                          ? 'text-blanco'
+                          : 'text-gris-700 dark:text-dark-muted hover:text-guindo-900 dark:hover:text-dark-text'
+                      }`}
+                    >
+                      {renderModuleIcon(moduleItem.key)}
+                      <span>{moduleItem.label}</span>
+                    </NavLink>
+                  )
+                })}
+              </div>
             </nav>
 
             <div className="flex items-center gap-2.5 shrink-0">
@@ -96,7 +139,7 @@ export function AppLayout() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated hover:bg-guindo-900 dark:hover:bg-guindo-700 hover:text-blanco hover:border-guindo-900 dark:hover:border-guindo-600 px-3 text-xs font-semibold text-gris-800 dark:text-dark-text transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated hover:bg-guindo-900 dark:hover:bg-guindo-700 hover:text-blanco hover:border-guindo-900 dark:hover:border-guindo-600 px-3 text-xs font-semibold text-gris-800 dark:text-dark-text transition-all duration-150 active:scale-[0.98] cursor-pointer"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span>Salir</span>
@@ -106,24 +149,47 @@ export function AppLayout() {
 
           <nav
             aria-label="Navegación móvil"
-            className="lg:hidden flex items-center gap-1.5 pb-2.5 pt-1 border-t border-gris-200 dark:border-dark-border overflow-x-auto"
+            className="lg:hidden pb-2.5 pt-1.5 border-t border-gris-200 dark:border-dark-border overflow-x-auto"
           >
-            {allowedModules.map((moduleItem) => (
-              <NavLink
-                key={moduleItem.key}
-                to={moduleItem.path}
-                className={({ isActive }) =>
-                  `inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                    isActive
-                      ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco'
-                      : 'text-gris-700 dark:text-dark-muted hover:text-guindo-900 dark:hover:text-dark-text hover:bg-guindo-50 dark:hover:bg-dark-elevated'
-                  }`
-                }
-              >
-                {renderModuleIcon(moduleItem.key)}
-                <span>{moduleItem.label}</span>
-              </NavLink>
-            ))}
+            <div
+              ref={mobileNavRef}
+              className="relative inline-flex items-center gap-1 rounded-xl bg-gris-100/90 dark:bg-dark-canvas/65 border border-gris-300/80 dark:border-dark-border p-1"
+            >
+              {mobileIndicator.visible && (
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute top-0 left-0 rounded-lg bg-guindo-900 dark:bg-guindo-700 shadow-xs ${
+                    mobileIndicator.animated
+                      ? 'transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                      : ''
+                  }`}
+                  style={{
+                    width: `${mobileIndicator.width}px`,
+                    height: `${mobileIndicator.height}px`,
+                    transform: `translate3d(${mobileIndicator.left}px, ${mobileIndicator.top}px, 0)`,
+                  }}
+                />
+              )}
+
+              {allowedModules.map((moduleItem) => {
+                const isActive = activeModuleKey === moduleItem.key
+                return (
+                  <NavLink
+                    key={moduleItem.key}
+                    ref={registerMobileItem(moduleItem.key)}
+                    to={moduleItem.path}
+                    className={`relative z-10 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-200 whitespace-nowrap ${
+                      isActive
+                        ? 'text-blanco'
+                        : 'text-gris-700 dark:text-dark-muted hover:text-guindo-900 dark:hover:text-dark-text'
+                    }`}
+                  >
+                    {renderModuleIcon(moduleItem.key)}
+                    <span>{moduleItem.label}</span>
+                  </NavLink>
+                )
+              })}
+            </div>
           </nav>
         </div>
       </header>
@@ -131,7 +197,9 @@ export function AppLayout() {
       <BackgroundUploadBanner />
 
       <main className="flex-1 max-w-[1520px] w-full mx-auto px-4 sm:px-6 py-6">
-        <Outlet />
+        <div key={location.pathname} className="animate-slu-panel-in">
+          <Outlet />
+        </div>
       </main>
     </div>
   )
