@@ -28,6 +28,7 @@ export function ReportesProvider({ children }: ReportesProviderProps) {
   const [state, dispatch] = useReducer(reportesReducer, INITIAL_REPORTES_STATE)
 
   const abortControllerRef = useRef<AbortController | null>(null)
+  const cargasAbortRef = useRef<AbortController | null>(null)
   const timerRef = useRef<number | null>(null)
 
   const stopTimer = useCallback(() => {
@@ -37,12 +38,30 @@ export function ReportesProvider({ children }: ReportesProviderProps) {
     }
   }, [])
 
+  const fetchRecentLoads = useCallback(() => {
+    cargasAbortRef.current?.abort()
+    const controller = new AbortController()
+    cargasAbortRef.current = controller
+
+    reportesService
+      .listarCargas(controller.signal)
+      .then((cargas) => {
+        if (controller.signal.aborted) return
+        dispatch({ type: 'SET_RECENT_LOADS', payload: cargas })
+      })
+      .catch(() => {
+        // El historial de cargas recientes es informativo; si falla no bloquea la captura.
+      })
+  }, [])
+
   useEffect(() => {
+    fetchRecentLoads()
     return () => {
       abortControllerRef.current?.abort()
+      cargasAbortRef.current?.abort()
       stopTimer()
     }
-  }, [stopTimer])
+  }, [fetchRecentLoads, stopTimer])
 
   const startExcelUpload = useCallback(
     (file: File) => {
@@ -135,8 +154,9 @@ export function ReportesProvider({ children }: ReportesProviderProps) {
   const completeConfirmation = useCallback(
     (response: ConfirmarReporteResponse) => {
       dispatch({ type: 'CONFIRM_SUCCESS', payload: response })
+      fetchRecentLoads()
     },
-    [],
+    [fetchRecentLoads],
   )
 
   const resetCapture = useCallback(() => {

@@ -1,5 +1,20 @@
-export const API_BASE_URL =
-  import.meta.env.VITE_API_URL ?? 'http://localhost:5000/api'
+export const PRODUCTION_API_BASE_URL =
+  'https://sistema-limpieza-urbana.onrender.com/api'
+export const LOCAL_API_BASE_URL = 'http://localhost:5000/api'
+
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim()
+
+export const API_BASE_URL = (
+  configuredApiUrl ||
+  (import.meta.env.PROD ? PRODUCTION_API_BASE_URL : LOCAL_API_BASE_URL)
+).replace(/\/+$/, '')
+
+/**
+ * Timeouts contemplando cold start del plan gratuito de Render (45–60 s).
+ */
+export const HTTP_TIMEOUT_MS = 75_000
+export const HTTP_UPLOAD_TIMEOUT_MS = 120_000
+export const RENDER_COLD_START_HINT_MS = 5_000
 
 /**
  * Factor exacto de conversión usado por el backend (1650 / 14 kg por m³).

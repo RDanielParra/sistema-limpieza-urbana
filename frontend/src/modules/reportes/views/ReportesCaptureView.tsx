@@ -24,7 +24,6 @@ export function ReportesCaptureView() {
     return (
       <ProcessingProgressCard
         fileName={state.fileName ?? 'archivo.xlsx'}
-        progress={state.progress}
         stageLabel={state.stageLabel}
         stageDetail={state.stageDetail}
         elapsedSeconds={state.elapsedSeconds}

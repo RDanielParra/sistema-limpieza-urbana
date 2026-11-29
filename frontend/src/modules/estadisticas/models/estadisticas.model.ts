@@ -20,6 +20,11 @@ export interface EstadisticasBusquedaResultado {
   totales: TotalesAcumuladosDto
 }
 
+export interface RegistrosPaginadosResponse extends EstadisticasBusquedaResultado {
+  limite: number
+  offset: number
+}
+
 export interface TotalesAcumuladosDto {
   totalRegistros: number
   ml: number

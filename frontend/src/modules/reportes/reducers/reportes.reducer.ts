@@ -6,7 +6,6 @@ import {
   type ReportesCaptureAction,
   type ReportesCaptureState,
 } from '../models/reporte.model'
-import { INITIAL_MOCK_CARGAS } from '../services/reportes.service'
 
 const STANDARD_CODES_SET = new Set<string>(
   STANDARD_ACTIVITY_CODES.map((item) => item.code),
@@ -24,7 +23,7 @@ export const INITIAL_REPORTES_STATE: ReportesCaptureState = {
   preview: null,
   editedCount: 0,
   lastConfirmation: null,
-  recentLoads: [...INITIAL_MOCK_CARGAS],
+  recentLoads: [],
 }
 
 function countEditedRows(registros: readonly RegistroPrevisualizacionDto[]): number {
@@ -246,6 +245,12 @@ export function reportesReducer(
       }
     }
 
+    case 'SET_RECENT_LOADS':
+      return {
+        ...state,
+        recentLoads: action.payload,
+      }
+
     case 'CONFIRM_SUCCESS': {
       const confirmation = action.payload
       const newLoad = {
@@ -253,7 +258,7 @@ export function reportesReducer(
         mes: confirmation.mes,
         anio: confirmation.anio,
         nombreArchivo: confirmation.nombreArchivo,
-        usuarioId: 1,
+        usuarioId: 0,
         fechaCarga: new Date().toISOString(),
         totalRegistros: confirmation.totalRegistrosGuardados,
       }
@@ -264,7 +269,10 @@ export function reportesReducer(
         preview: null,
         editedCount: 0,
         lastConfirmation: confirmation,
-        recentLoads: [newLoad, ...state.recentLoads],
+        recentLoads: [
+          newLoad,
+          ...state.recentLoads.filter((item) => item.id !== confirmation.cargaId),
+        ],
       }
     }
 

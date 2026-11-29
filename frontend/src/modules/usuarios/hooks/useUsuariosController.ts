@@ -28,17 +28,22 @@ export function useUsuariosController() {
   }, [])
 
   useEffect(() => {
-    let active = true
+    const controller = new AbortController()
 
     dispatch({ type: 'FETCH_START' })
     usuariosService
-      .listar()
+      .listar({ signal: controller.signal })
       .then((usuarios) => {
-        if (!active) return
+        if (controller.signal.aborted) return
         dispatch({ type: 'FETCH_SUCCESS', payload: usuarios })
       })
       .catch((err: unknown) => {
-        if (!active) return
+        if (
+          controller.signal.aborted ||
+          (err instanceof DOMException && err.name === 'AbortError')
+        ) {
+          return
+        }
         dispatch({
           type: 'FETCH_ERROR',
           payload:
@@ -49,7 +54,7 @@ export function useUsuariosController() {
       })
 
     return () => {
-      active = false
+      controller.abort()
       if (feedbackTimerRef.current !== null) {
         window.clearTimeout(feedbackTimerRef.current)
       }

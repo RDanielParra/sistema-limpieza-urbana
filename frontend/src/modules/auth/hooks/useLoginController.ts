@@ -1,5 +1,6 @@
 import { useActionState, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { RENDER_COLD_START_HINT_MS } from '../../core/config/api.config'
 import {
   DEFAULT_ROUTE_BY_ROLE,
   type LoginFormState,
@@ -21,13 +22,14 @@ interface LocationState {
 }
 
 export function useLoginController() {
-  const { loginSuccess } = useAuthController()
+  const { state: authState, loginSuccess, clearSessionNotice } = useAuthController()
   const navigate = useNavigate()
   const location = useLocation()
 
   const usernameInputRef = useRef<HTMLInputElement>(null)
   const passwordInputRef = useRef<HTMLInputElement>(null)
   const [showPassword, setShowPassword] = useState(false)
+  const [isSlowRequest, setIsSlowRequest] = useState(false)
 
   useEffect(() => {
     usernameInputRef.current?.focus()
@@ -37,6 +39,9 @@ export function useLoginController() {
     _previousState: LoginFormState,
     formData: FormData,
   ): Promise<LoginFormState> => {
+    clearSessionNotice()
+    setIsSlowRequest(false)
+
     const username = String(formData.get('username') ?? '').trim()
     const password = String(formData.get('password') ?? '')
 
@@ -102,6 +107,18 @@ export function useLoginController() {
     INITIAL_LOGIN_FORM_STATE,
   )
 
+  useEffect(() => {
+    if (!isPending) return
+
+    const timer = window.setTimeout(() => {
+      setIsSlowRequest(true)
+    }, RENDER_COLD_START_HINT_MS)
+
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [isPending])
+
   const togglePasswordVisibility = () => {
     setShowPassword((prev) => !prev)
     passwordInputRef.current?.focus()
@@ -111,6 +128,8 @@ export function useLoginController() {
     formState,
     formAction,
     isPending,
+    showColdStartHint: isPending && isSlowRequest,
+    sessionNotice: authState.sessionNotice,
     showPassword,
     togglePasswordVisibility,
     usernameInputRef,
