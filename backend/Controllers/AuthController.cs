@@ -29,7 +29,7 @@ public sealed class AuthController : ControllerBase
     public async Task<ActionResult<LoginResponse>> Login([FromBody] LoginRequest request)
     {
         const string sql = """
-            SELECT id, nombre_completo, nombre_usuario, correo, password_hash, rol, activo, creado_en
+            SELECT id, nombre_completo, nombre_usuario, password_hash, rol, activo, creado_en
             FROM usuarios
             WHERE LOWER(nombre_usuario) = LOWER(@Username)
             LIMIT 1;
