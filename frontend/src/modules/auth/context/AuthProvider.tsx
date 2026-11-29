@@ -1,4 +1,11 @@
-import { useCallback, useMemo, useReducer, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  type ReactNode,
+} from 'react'
+import { subscribeUnauthorized } from '../../core/services/http.client'
 import {
   canRoleAccessModule,
   DEFAULT_ROUTE_BY_ROLE,
@@ -27,6 +34,46 @@ export function AuthProvider({ children }: AuthProviderProps) {
     dispatch({ type: 'LOGOUT' })
   }, [])
 
+  const clearSessionNotice = useCallback(() => {
+    dispatch({ type: 'CLEAR_SESSION_NOTICE' })
+  }, [])
+
+  useEffect(() => {
+    return subscribeUnauthorized((message) => {
+      authService.clearSession()
+      dispatch({
+        type: 'LOGOUT',
+        payload: {
+          reason:
+            message ||
+            'Tu sesión ha expirado o tu cuenta fue desactivada. Inicia sesión nuevamente.',
+        },
+      })
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!state.token) return
+
+    const controller = new AbortController()
+
+    authService
+      .me({ signal: controller.signal })
+      .then((usuario) => {
+        if (controller.signal.aborted) return
+        authService.updateStoredUser(usuario)
+        dispatch({ type: 'UPDATE_USER', payload: usuario })
+      })
+      .catch(() => {
+        // Si es 401, el cliente HTTP ya cierra la sesión vía subscribeUnauthorized.
+        // Si es un error de red/timeout transitorio (ej. cold start), conservamos la sesión local.
+      })
+
+    return () => {
+      controller.abort()
+    }
+  }, [state.token])
+
   const canAccess = useCallback(
     (moduleKey: ModuleKey): boolean => {
       if (!state.usuario) return false
@@ -49,11 +96,20 @@ export function AuthProvider({ children }: AuthProviderProps) {
       state,
       loginSuccess,
       logout,
+      clearSessionNotice,
       canAccess,
       allowedModules,
       defaultRoute,
     }),
-    [state, loginSuccess, logout, canAccess, allowedModules, defaultRoute],
+    [
+      state,
+      loginSuccess,
+      logout,
+      clearSessionNotice,
+      canAccess,
+      allowedModules,
+      defaultRoute,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

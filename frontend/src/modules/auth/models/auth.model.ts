@@ -36,11 +36,14 @@ export interface AuthState {
   usuario: Usuario | null
   token: string | null
   isAuthenticated: boolean
+  sessionNotice: string | null
 }
 
 export type AuthAction =
   | { type: 'LOGIN_SUCCESS'; payload: AuthSession }
-  | { type: 'LOGOUT' }
+  | { type: 'UPDATE_USER'; payload: Usuario }
+  | { type: 'LOGOUT'; payload?: { reason?: string } }
+  | { type: 'CLEAR_SESSION_NOTICE' }
 
 export interface LoginFormState {
   status: 'idle' | 'error' | 'success'

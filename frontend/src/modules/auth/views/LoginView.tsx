@@ -17,6 +17,8 @@ export function LoginView() {
     formState,
     formAction,
     isPending,
+    showColdStartHint,
+    sessionNotice,
     showPassword,
     togglePasswordVisibility,
     usernameInputRef,
@@ -110,6 +112,16 @@ export function LoginView() {
                     Ingresa tu nombre de usuario y contraseña.
                   </p>
                 </header>
+
+                {!formState.error && sessionNotice && (
+                  <div
+                    role="status"
+                    className="flex items-start gap-2.5 rounded-lg border border-dorado-500/45 dark:border-dorado-400/40 bg-dorado-100 dark:bg-dorado-700/20 px-3.5 py-3 text-sm text-gris-900 dark:text-dorado-300"
+                  >
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-dorado-700 dark:text-dorado-300" />
+                    <span>{sessionNotice}</span>
+                  </div>
+                )}
 
                 {formState.error && (
                   <div
@@ -211,6 +223,16 @@ export function LoginView() {
                       </>
                     )}
                   </button>
+
+                  {showColdStartHint && (
+                    <p
+                      role="status"
+                      className="text-xs text-center text-gris-500 dark:text-dark-muted leading-relaxed"
+                    >
+                      El servidor puede estar iniciando tras un periodo de
+                      inactividad (hasta 60 s). Por favor espera...
+                    </p>
+                  )}
                 </form>
               </div>
             </section>
