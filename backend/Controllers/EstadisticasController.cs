@@ -10,6 +10,7 @@ namespace LimpiezaUrbana.API.Controllers;
 [Authorize(Roles = "Coordinador,Desarrollador")]
 public sealed class EstadisticasController : ControllerBase
 {
+    private const int MaxLongitudTexto = 150;
     private readonly IEstadisticasService _estadisticasService;
 
     public EstadisticasController(IEstadisticasService estadisticasService)
@@ -42,8 +43,8 @@ public sealed class EstadisticasController : ControllerBase
     }
 
     [HttpGet("registros")]
-    public async Task<ActionResult<IEnumerable<RegistroOperativoConsultaDto>>> ListarRegistros(
-        [FromQuery] EstadisticasFiltroQuery filtro,
+    public async Task<ActionResult<RegistrosPaginadosResponse>> ListarRegistros(
+        [FromQuery] EstadisticasRegistrosQuery filtro,
         [FromQuery] int limite = 50,
         [FromQuery] int offset = 0)
     {
@@ -57,10 +58,28 @@ public sealed class EstadisticasController : ControllerBase
             return BadRequest(new { mensaje = "La 'fechaInicio' no puede ser mayor que 'fechaFin'." });
         }
 
+        if (filtro.NoCuadrilla.HasValue && filtro.NoCuadrilla.Value <= 0)
+        {
+            return BadRequest(new { mensaje = "El parámetro 'noCuadrilla' debe ser mayor o igual a 1." });
+        }
+
+        if (!string.IsNullOrWhiteSpace(filtro.Texto))
+        {
+            filtro.Texto = filtro.Texto.Trim();
+            if (filtro.Texto.Length > MaxLongitudTexto)
+            {
+                return BadRequest(new { mensaje = $"El parámetro 'texto' no puede exceder {MaxLongitudTexto} caracteres." });
+            }
+        }
+        else
+        {
+            filtro.Texto = null;
+        }
+
         limite = Math.Clamp(limite, 1, 100);
         offset = Math.Max(0, offset);
 
-        var registros = await _estadisticasService.ListarRegistrosAsync(filtro, limite, offset);
-        return Ok(registros);
+        var resultado = await _estadisticasService.ListarRegistrosAsync(filtro, limite, offset);
+        return Ok(resultado);
     }
 }

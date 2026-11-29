@@ -141,7 +141,7 @@
   - *Situación actual:* Ejecuta 5 stored procedures secuencialmente en la misma conexión (`totales`, `porCategoria`, `porActividad`, `seriesFecha`, `seriesMes`). Con pocos datos es rápido, pero con 50,000+ registros y latencia de red entre Render y Supabase, 5 viajes secuenciales suman tiempo.
   - *Mejora:* Revisar con `EXPLAIN ANALYZE` los stored procedures y, si se nota lentitud al crecer los datos, consolidar en menos viajes (o usar vistas materializadas / caché corto de resultados por filtro).
 
-- [ ] **3. Devolver total de registros en paginación (`GET /api/estadisticas/registros`)**
+- [x] **3. Devolver total de registros en paginación (`GET /api/estadisticas/registros`)**
   - *Mejora recomendada:* Acompañar la respuesta paginada con metadatos `{ items, total, limite, offset }` (o `COUNT(*) OVER()` en el SP) para soportar correctamente paginación incluso si en el futuro se agregan filtros exclusivos de la tabla de registros (como búsqueda por ubicación, cuadrilla u oficio).
 
 - [ ] **4. Compresión HTTP de respuestas (`UseResponseCompression`)**
