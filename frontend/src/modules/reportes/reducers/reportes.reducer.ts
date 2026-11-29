@@ -1,0 +1,280 @@
+import { DEFAULT_KG_PER_M3 } from '../../core/config/api.config'
+import {
+  calcularKgDesdeM3,
+  STANDARD_ACTIVITY_CODES,
+  type RegistroPrevisualizacionDto,
+  type ReportesCaptureAction,
+  type ReportesCaptureState,
+} from '../models/reporte.model'
+import { INITIAL_MOCK_CARGAS } from '../services/reportes.service'
+
+const STANDARD_CODES_SET = new Set<string>(
+  STANDARD_ACTIVITY_CODES.map((item) => item.code),
+)
+
+export const INITIAL_REPORTES_STATE: ReportesCaptureState = {
+  phase: 'idle',
+  fileName: null,
+  fileSizeBytes: 0,
+  progress: 0,
+  stageLabel: '',
+  stageDetail: '',
+  elapsedSeconds: 0,
+  error: null,
+  preview: null,
+  editedCount: 0,
+  lastConfirmation: null,
+  recentLoads: [...INITIAL_MOCK_CARGAS],
+}
+
+function countEditedRows(registros: readonly RegistroPrevisualizacionDto[]): number {
+  return registros.filter((row) => row.editado).length
+}
+
+export function reportesReducer(
+  state: ReportesCaptureState,
+  action: ReportesCaptureAction,
+): ReportesCaptureState {
+  switch (action.type) {
+    case 'START_UPLOAD':
+      return {
+        ...state,
+        phase: 'processing',
+        fileName: action.payload.fileName,
+        fileSizeBytes: action.payload.fileSizeBytes,
+        progress: 8,
+        stageLabel: 'Preparando envío',
+        stageDetail: `Validando ${action.payload.fileName}...`,
+        elapsedSeconds: 0,
+        error: null,
+        lastConfirmation: null,
+      }
+
+    case 'UPDATE_PROGRESS':
+      if (state.phase !== 'processing') return state
+      return {
+        ...state,
+        progress: action.payload.progress,
+        stageLabel: action.payload.stageLabel,
+        stageDetail: action.payload.detail,
+      }
+
+    case 'TICK_ELAPSED':
+      if (state.phase !== 'processing') return state
+      return {
+        ...state,
+        elapsedSeconds: state.elapsedSeconds + 1,
+      }
+
+    case 'UPLOAD_SUCCESS':
+      return {
+        ...state,
+        phase: 'review',
+        progress: 100,
+        stageLabel: 'Procesamiento completado',
+        stageDetail: 'Tabla lista para revisión y edición.',
+        error: null,
+        preview: action.payload,
+        editedCount: 0,
+      }
+
+    case 'UPLOAD_ERROR':
+      return {
+        ...state,
+        phase: 'error',
+        error: action.payload,
+      }
+
+    case 'CANCEL_UPLOAD':
+      return {
+        ...state,
+        phase: state.preview ? 'review' : 'idle',
+        progress: 0,
+        stageLabel: '',
+        stageDetail: '',
+        elapsedSeconds: 0,
+        error: null,
+      }
+
+    case 'UPDATE_ROW': {
+      if (!state.preview) return state
+      const factor = state.preview.factorKgPorM3 || DEFAULT_KG_PER_M3
+      const nextRegistros = state.preview.registros.map((row) => {
+        if (row.idTemporal !== action.payload.idTemporal) return row
+        const merged: RegistroPrevisualizacionDto = {
+          ...row,
+          ...action.payload.changes,
+          editado: true,
+        }
+        merged.kg = calcularKgDesdeM3(merged.m3, factor)
+        return merged
+      })
+
+      return {
+        ...state,
+        preview: {
+          ...state.preview,
+          registros: nextRegistros,
+          totalRegistros: nextRegistros.length,
+        },
+        editedCount: countEditedRows(nextRegistros),
+      }
+    }
+
+    case 'TOGGLE_ACTIVITY': {
+      if (!state.preview) return state
+      const { idTemporal, code } = action.payload
+      const nextRegistros = state.preview.registros.map((row) => {
+        if (row.idTemporal !== idTemporal) return row
+        const exists = row.actividades.includes(code)
+        const nextActividades = exists
+          ? row.actividades.filter((item) => item !== code)
+          : [...row.actividades, code]
+
+        return {
+          ...row,
+          actividades: nextActividades,
+          editado: true,
+        }
+      })
+
+      return {
+        ...state,
+        preview: {
+          ...state.preview,
+          registros: nextRegistros,
+        },
+        editedCount: countEditedRows(nextRegistros),
+      }
+    }
+
+    case 'SET_CUSTOM_ACTIVITY': {
+      if (!state.preview) return state
+      const { idTemporal, customText } = action.payload
+      const trimmed = customText.trim()
+
+      const nextRegistros = state.preview.registros.map((row) => {
+        if (row.idTemporal !== idTemporal) return row
+        const standardOnly = row.actividades.filter((code) =>
+          STANDARD_CODES_SET.has(code),
+        )
+        const nextActividades = trimmed
+          ? [...standardOnly, trimmed]
+          : standardOnly
+
+        return {
+          ...row,
+          actividades: nextActividades,
+          editado: true,
+        }
+      })
+
+      return {
+        ...state,
+        preview: {
+          ...state.preview,
+          registros: nextRegistros,
+        },
+        editedCount: countEditedRows(nextRegistros),
+      }
+    }
+
+    case 'ADD_ROW': {
+      if (!state.preview) return state
+      const hoja = action.payload.hoja || '1'
+      const dayNumber = Math.min(Math.max(Number(hoja) || 1, 1), 31)
+      const mes = state.preview.mes ?? new Date().getMonth() + 1
+      const anio = state.preview.anio ?? new Date().getFullYear()
+      const fecha = `${anio}-${String(mes).padStart(2, '0')}-${String(dayNumber).padStart(2, '0')}`
+
+      const newRow: RegistroPrevisualizacionDto = {
+        idTemporal: `manual-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        hoja,
+        fecha,
+        noCuadrilla: 1,
+        ubicacion: '',
+        actividades: ['BM'],
+        solicitadoRaw: 'Lic. Patricio Cantú Benavidez',
+        numeroOficio: null,
+        categoria: 'Recorrido Diario',
+        ml: 0,
+        m2: 0,
+        m3: 0,
+        kg: 0,
+        editado: true,
+      }
+
+      const nextRegistros = [...state.preview.registros, newRow]
+
+      return {
+        ...state,
+        preview: {
+          ...state.preview,
+          registros: nextRegistros,
+          totalRegistros: nextRegistros.length,
+        },
+        editedCount: countEditedRows(nextRegistros),
+      }
+    }
+
+    case 'DELETE_ROW': {
+      if (!state.preview) return state
+      const nextRegistros = state.preview.registros.filter(
+        (row) => row.idTemporal !== action.payload.idTemporal,
+      )
+
+      return {
+        ...state,
+        preview: {
+          ...state.preview,
+          registros: nextRegistros,
+          totalRegistros: nextRegistros.length,
+        },
+        editedCount: countEditedRows(nextRegistros),
+      }
+    }
+
+    case 'SET_PERIOD': {
+      if (!state.preview) return state
+      return {
+        ...state,
+        preview: {
+          ...state.preview,
+          mes: action.payload.mes,
+          anio: action.payload.anio,
+        },
+      }
+    }
+
+    case 'CONFIRM_SUCCESS': {
+      const confirmation = action.payload
+      const newLoad = {
+        id: confirmation.cargaId,
+        mes: confirmation.mes,
+        anio: confirmation.anio,
+        nombreArchivo: confirmation.nombreArchivo,
+        usuarioId: 1,
+        fechaCarga: new Date().toISOString(),
+        totalRegistros: confirmation.totalRegistrosGuardados,
+      }
+
+      return {
+        ...state,
+        phase: 'confirmed',
+        preview: null,
+        editedCount: 0,
+        lastConfirmation: confirmation,
+        recentLoads: [newLoad, ...state.recentLoads],
+      }
+    }
+
+    case 'RESET_CAPTURE':
+      return {
+        ...INITIAL_REPORTES_STATE,
+        recentLoads: state.recentLoads,
+      }
+
+    default:
+      return state
+  }
+}
