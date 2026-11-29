@@ -35,19 +35,21 @@ export function EstadisticasKpiGrid() {
     return (
       <section
         aria-label="Cargando indicadores principales"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5"
+        className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3.5"
       >
-        {METRICAS_CONFIG.map((item) => (
+        {METRICAS_CONFIG.map((item, idx) => (
           <div
             key={item.key}
-            className="rounded-2xl bg-blanco dark:bg-dark-surface border border-gris-300 dark:border-dark-border shadow-xs p-4 animate-pulse space-y-3"
+            className={`rounded-2xl bg-blanco dark:bg-dark-surface border border-gris-300 dark:border-dark-border shadow-xs p-3.5 sm:p-4 animate-pulse space-y-3 ${
+              idx === 0 ? 'col-span-2 sm:col-span-1' : ''
+            }`}
           >
             <div className="flex items-center justify-between">
-              <div className="h-3 w-24 rounded bg-gris-200 dark:bg-dark-elevated" />
-              <div className="h-8 w-8 rounded-lg bg-gris-200 dark:bg-dark-elevated" />
+              <div className="h-3 w-20 sm:w-24 rounded bg-gris-200 dark:bg-dark-elevated" />
+              <div className="h-7 w-7 sm:h-8 sm:w-8 rounded-lg bg-gris-200 dark:bg-dark-elevated" />
             </div>
-            <div className="h-7 w-28 rounded bg-gris-200 dark:bg-dark-elevated" />
-            <div className="h-3 w-36 rounded bg-gris-100 dark:bg-dark-elevated/70" />
+            <div className="h-6 sm:h-7 w-24 sm:w-28 rounded bg-gris-200 dark:bg-dark-elevated" />
+            <div className="h-3 w-28 sm:w-36 rounded bg-gris-100 dark:bg-dark-elevated/70" />
           </div>
         ))}
       </section>
@@ -57,9 +59,9 @@ export function EstadisticasKpiGrid() {
   return (
     <section
       aria-label="Totales acumulados"
-      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5"
+      className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3.5"
     >
-      {METRICAS_CONFIG.map((metrica) => {
+      {METRICAS_CONFIG.map((metrica, idx) => {
         const isSelected = state.metricaActiva === metrica.key
         const rawValue = totales ? totales[metrica.key] : 0
         const toneladasLabel =
@@ -73,7 +75,9 @@ export function EstadisticasKpiGrid() {
             type="button"
             onClick={() => setMetricaActiva(metrica.key)}
             aria-pressed={isSelected}
-            className={`group text-left rounded-2xl border p-4 transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-dorado-500/40 ${
+            className={`group text-left rounded-2xl border p-3.5 sm:p-4 transition-all duration-200 active:scale-[0.99] cursor-pointer focus:outline-none focus:ring-2 focus:ring-dorado-500/40 ${
+              idx === 0 ? 'col-span-2 sm:col-span-1' : ''
+            } ${
               isSelected
                 ? 'bg-guindo-50/90 dark:bg-guindo-950/60 border-guindo-900/65 dark:border-dorado-400/70 shadow-sm ring-1 ring-guindo-900/15 dark:ring-transparent'
                 : 'bg-blanco dark:bg-dark-surface border-gris-300 dark:border-dark-border shadow-xs hover:border-dorado-600/80 dark:hover:border-dorado-400/45 hover:shadow-sm'
@@ -82,7 +86,7 @@ export function EstadisticasKpiGrid() {
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <span
-                  className={`block text-[11px] font-semibold uppercase tracking-wider truncate ${
+                  className={`block text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider truncate ${
                     isSelected
                       ? 'text-guindo-900 dark:text-dorado-300'
                       : 'text-gris-500 dark:text-dark-muted'
@@ -93,7 +97,7 @@ export function EstadisticasKpiGrid() {
               </div>
 
               <div
-                className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                className={`h-7 w-7 sm:h-8 sm:w-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
                   isSelected
                     ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco'
                     : 'bg-guindo-100/80 dark:bg-dark-elevated text-guindo-900 dark:text-dorado-300 group-hover:bg-guindo-100 dark:group-hover:bg-guindo-900/50'
@@ -103,11 +107,11 @@ export function EstadisticasKpiGrid() {
               </div>
             </div>
 
-            <div className="mt-2.5 flex items-baseline gap-1.5 flex-wrap">
-              <span className="text-2xl font-bold tabular-nums text-gris-900 dark:text-dark-text leading-none">
+            <div className="mt-2 sm:mt-2.5 flex items-baseline gap-1.5 flex-wrap">
+              <span className="text-xl sm:text-2xl font-bold tabular-nums text-gris-900 dark:text-dark-text leading-none">
                 {formatNumberEs(rawValue, metrica.decimals)}
               </span>
-              <span className="text-xs font-semibold text-dorado-700 dark:text-dorado-300">
+              <span className="text-[11px] sm:text-xs font-semibold text-dorado-700 dark:text-dorado-300">
                 {metrica.unit}
               </span>
               {toneladasLabel && (
@@ -117,8 +121,8 @@ export function EstadisticasKpiGrid() {
               )}
             </div>
 
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <span className="text-[11px] text-gris-500 dark:text-dark-muted truncate">
+            <div className="mt-1.5 sm:mt-2 flex items-center justify-between gap-2">
+              <span className="text-[10px] sm:text-[11px] text-gris-500 dark:text-dark-muted truncate">
                 {metrica.description}
               </span>
               {isSelected && (

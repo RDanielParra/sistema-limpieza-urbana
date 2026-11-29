@@ -57,7 +57,7 @@ export function ReportesCaptureView() {
     return (
       <section className="max-w-xl mx-auto bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-200 dark:border-dark-border shadow-sm overflow-hidden transition-colors duration-200">
         <div className="h-1.5 bg-gradient-to-r from-guindo-900 via-dorado-500 to-guindo-900 dark:from-guindo-700 dark:via-dorado-400 dark:to-guindo-700" />
-        <div className="p-8 text-center space-y-5">
+        <div className="p-5 sm:p-8 text-center space-y-5">
           <div className="mx-auto h-14 w-14 rounded-2xl bg-dorado-100 dark:bg-dorado-500/15 text-dorado-700 dark:text-dorado-300 border border-dorado-500/40 flex items-center justify-center">
             <CheckCircle2 className="h-7 w-7" />
           </div>
@@ -66,10 +66,10 @@ export function ReportesCaptureView() {
             <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-dorado-700 dark:text-dorado-300">
               Carga #{state.lastConfirmation.cargaId} registrada
             </span>
-            <h1 className="text-2xl font-bold text-gris-900 dark:text-dark-text">
+            <h1 className="text-xl sm:text-2xl font-bold text-gris-900 dark:text-dark-text">
               Reporte mensual guardado
             </h1>
-            <p className="text-sm text-gris-500 dark:text-dark-muted">
+            <p className="text-xs sm:text-sm text-gris-500 dark:text-dark-muted">
               Se procesaron los datos de{' '}
               <strong className="text-gris-900 dark:text-dark-text">
                 {mesNombre} {state.lastConfirmation.anio}
@@ -78,8 +78,8 @@ export function ReportesCaptureView() {
             </p>
           </div>
 
-          <div className="rounded-xl bg-gris-100 dark:bg-dark-elevated/80 border border-gris-200 dark:border-dark-border p-4 grid grid-cols-2 gap-4 text-left text-xs">
-            <div>
+          <div className="rounded-xl bg-gris-100 dark:bg-dark-elevated/80 border border-gris-200 dark:border-dark-border p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-left text-xs">
+            <div className="min-w-0">
               <span className="block text-gris-500 dark:text-dark-muted">
                 Archivo
               </span>
@@ -94,7 +94,7 @@ export function ReportesCaptureView() {
               <span className="block text-gris-500 dark:text-dark-muted">
                 Registros y peso total
               </span>
-              <span className="font-semibold text-gris-900 dark:text-dark-text block mt-0.5">
+              <span className="font-semibold text-gris-900 dark:text-dark-text block mt-0.5 tabular-nums">
                 {state.lastConfirmation.totalRegistrosGuardados} filas ·{' '}
                 {state.lastConfirmation.totalKgCalculado.toLocaleString(
                   'es-MX',
@@ -108,7 +108,7 @@ export function ReportesCaptureView() {
           <button
             type="button"
             onClick={resetCapture}
-            className="inline-flex items-center gap-2 rounded-lg bg-guindo-900 hover:bg-guindo-800 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco text-sm font-semibold px-5 py-2.5 transition-colors cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-guindo-900 hover:bg-guindo-800 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco text-sm font-semibold px-5 py-3 sm:py-2.5 transition-colors cursor-pointer"
           >
             <UploadCloud className="h-4 w-4" />
             <span>Subir otro archivo</span>
