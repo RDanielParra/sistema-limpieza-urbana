@@ -1,12 +1,15 @@
-import { AuthProvider } from './controllers/AuthProvider'
-import { ThemeProvider } from './controllers/ThemeProvider'
-import { AppRouter } from './router/AppRouter'
+import { AuthProvider } from './modules/auth/context/AuthProvider'
+import { ThemeProvider } from './modules/core/context/ThemeProvider'
+import { AppRouter } from './modules/core/router/AppRouter'
+import { ReportesProvider } from './modules/reportes/context/ReportesProvider'
 
 function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <AppRouter />
+        <ReportesProvider>
+          <AppRouter />
+        </ReportesProvider>
       </AuthProvider>
     </ThemeProvider>
   )

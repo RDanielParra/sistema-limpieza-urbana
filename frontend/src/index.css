@@ -47,4 +47,16 @@
     min-height: 100%;
     font-family: var(--font-sans);
   }
+
+  /* Evita que las flechas nativas de input[type=number] tapen los dígitos en tablas */
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
 }
