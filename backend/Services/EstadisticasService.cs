@@ -25,23 +25,22 @@ public sealed class EstadisticasService : IEstadisticasService
         var parametros = CrearParametrosFiltro(filtro);
 
         const string spArgs = "CAST(@FechaInicio AS DATE), CAST(@FechaFin AS DATE), CAST(@Mes AS INT), CAST(@Anio AS INT), CAST(@CategoriaIds AS INT[])";
+        const string batchSql = $"""
+            SELECT * FROM sp_estadisticas_totales({spArgs});
+            SELECT * FROM sp_estadisticas_por_categoria({spArgs});
+            SELECT * FROM sp_estadisticas_por_actividad({spArgs});
+            SELECT * FROM sp_estadisticas_series_fecha({spArgs});
+            SELECT * FROM sp_estadisticas_series_mes({spArgs});
+            """;
 
         using var conn = _db.CreateConnection();
+        using var multi = await conn.QueryMultipleAsync(batchSql, parametros);
 
-        var totales = await conn.QuerySingleAsync<TotalesAcumuladosDto>(
-            $"SELECT * FROM sp_estadisticas_totales({spArgs});", parametros);
-
-        var porCategoria = (await conn.QueryAsync<EstadisticaCategoriaDto>(
-            $"SELECT * FROM sp_estadisticas_por_categoria({spArgs});", parametros)).ToList();
-
-        var porActividad = (await conn.QueryAsync<EstadisticaActividadDto>(
-            $"SELECT * FROM sp_estadisticas_por_actividad({spArgs});", parametros)).ToList();
-
-        var seriesFechaRaw = await conn.QueryAsync<SerieFechaRow>(
-            $"SELECT * FROM sp_estadisticas_series_fecha({spArgs});", parametros);
-
-        var seriesMes = (await conn.QueryAsync<SerieMesDto>(
-            $"SELECT * FROM sp_estadisticas_series_mes({spArgs});", parametros)).ToList();
+        var totales = await multi.ReadSingleAsync<TotalesAcumuladosDto>();
+        var porCategoria = (await multi.ReadAsync<EstadisticaCategoriaDto>()).ToList();
+        var porActividad = (await multi.ReadAsync<EstadisticaActividadDto>()).ToList();
+        var seriesFechaRaw = await multi.ReadAsync<SerieFechaRow>();
+        var seriesMes = (await multi.ReadAsync<SerieMesDto>()).ToList();
 
         return new EstadisticasResponse
         {
