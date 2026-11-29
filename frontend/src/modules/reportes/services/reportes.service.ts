@@ -45,39 +45,30 @@ export const reportesService = {
     formData.append('archivo', file)
 
     options.onProgress?.({
-      progress: 18,
-      stageLabel: 'Enviando archivo al servidor',
-      detail: `Transfiriendo ${file.name} para análisis en el backend...`,
+      progress: 0,
+      stageLabel: 'Analizando archivo de Excel en el servidor...',
+      detail: `Enviando y leyendo las hojas diarias de ${file.name}...`,
     })
 
     const timers: number[] = []
     if (options.onProgress) {
       const stages: readonly { afterMs: number; info: ProcessingStepInfo }[] = [
         {
-          afterMs: 1_500,
+          afterMs: 5_000,
           info: {
-            progress: 45,
-            stageLabel: 'Servidor procesando el archivo Excel',
+            progress: 0,
+            stageLabel: 'Esperando respuesta del servidor...',
             detail:
-              'Extrayendo hojas diarias, cuadrillas, actividades y métricas...',
-          },
-        },
-        {
-          afterMs: 7_000,
-          info: {
-            progress: 68,
-            stageLabel: 'Esperando respuesta del servidor',
-            detail:
-              'Si el servidor estuvo inactivo, puede tardar hasta 60 segundos en iniciar...',
+              'Si el servidor estuvo inactivo, puede tardar hasta 60 segundos en iniciar. Por favor espera.',
           },
         },
         {
           afterMs: 22_000,
           info: {
-            progress: 82,
-            stageLabel: 'Procesamiento en curso',
+            progress: 0,
+            stageLabel: 'Procesamiento en curso...',
             detail:
-              'Analizando registros y preparando la tabla editable para revisión...',
+              'Seguimos procesando todas las hojas del archivo para preparar la tabla editable.',
           },
         },
       ]

@@ -34,25 +34,27 @@ export function BackgroundUploadBanner() {
             <div className="flex items-center gap-2.5 min-w-0">
               <Loader2 className="h-4 w-4 animate-spin text-guindo-900 dark:text-dorado-300 shrink-0" />
               <span className="font-semibold text-gris-900 dark:text-dark-text truncate">
-                Procesando {state.fileName} ({state.progress}%)
+                Procesando {state.fileName}
               </span>
               <span className="hidden md:inline text-gris-500 dark:text-dark-muted truncate">
-                · {state.stageLabel}
+                · {state.stageLabel || 'Analizando en el servidor'}
               </span>
             </div>
 
             <div className="flex items-center gap-3 shrink-0">
-              <div className="w-24 h-1.5 rounded-full bg-gris-200 dark:bg-dark-elevated overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-guindo-900 to-dorado-500 dark:from-guindo-700 dark:to-dorado-400 transition-all duration-300"
-                  style={{ width: `${state.progress}%` }}
-                />
+              <div
+                role="progressbar"
+                aria-label="Procesando archivo de Excel"
+                aria-busy="true"
+                className="w-24 h-1.5 rounded-full bg-gris-200 dark:bg-dark-elevated overflow-hidden"
+              >
+                <div className="h-full rounded-full bg-gradient-to-r from-guindo-900 via-dorado-500 to-guindo-800 dark:from-guindo-700 dark:via-dorado-400 dark:to-guindo-600 animate-slu-indeterminate" />
               </div>
               <Link
                 to="/reportes"
                 className="inline-flex items-center gap-1 font-semibold text-guindo-900 dark:text-dorado-300 hover:underline"
               >
-                <span>Ver avance</span>
+                <span>Ver estado</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
