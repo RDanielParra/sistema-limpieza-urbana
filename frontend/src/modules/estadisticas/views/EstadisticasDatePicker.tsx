@@ -355,7 +355,7 @@ export function EstadisticasDatePicker({
           aria-expanded={isOpen}
           aria-haspopup="dialog"
           aria-invalid={hasError}
-          className={`w-full flex items-center justify-between gap-2 rounded-lg border bg-blanco dark:bg-dark-canvas px-3 py-2 text-left text-xs transition-colors cursor-pointer disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-dorado-500/35 focus:border-guindo-900 dark:focus:border-dorado-400 ${
+          className={`w-full flex items-center justify-between gap-2 rounded-lg border bg-blanco dark:bg-dark-canvas px-3 py-2.5 sm:py-2 text-left text-sm sm:text-xs transition-colors cursor-pointer disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-dorado-500/35 focus:border-guindo-900 dark:focus:border-dorado-400 ${
             hasError
               ? 'border-guindo-800 dark:border-guindo-600'
               : isOpen
@@ -390,7 +390,7 @@ export function EstadisticasDatePicker({
                     onChange('')
                   }
                 }}
-                className="p-0.5 rounded text-gris-500 hover:text-guindo-900 dark:text-dark-muted dark:hover:text-dorado-300 hover:bg-gris-100 dark:hover:bg-dark-elevated"
+                className="p-1 sm:p-0.5 rounded text-gris-500 hover:text-guindo-900 dark:text-dark-muted dark:hover:text-dorado-300 hover:bg-gris-100 dark:hover:bg-dark-elevated"
               >
                 <X className="h-3.5 w-3.5" />
               </span>
@@ -401,307 +401,329 @@ export function EstadisticasDatePicker({
 
         {isOpen && (
           <div
-            role="dialog"
-            aria-label={`Calendario para ${label}`}
-            className={`absolute z-50 mt-1.5 w-[296px] rounded-2xl border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-surface shadow-2xl ring-1 ring-gris-900/10 dark:ring-white/5 p-3.5 space-y-3 animate-slu-panel-in ${
-              align === 'right' ? 'right-0' : 'left-0'
-            }`}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setIsOpen(false)
+            }}
+            className="fixed inset-0 z-50 flex items-end justify-center bg-gris-950/55 dark:bg-black/70 backdrop-blur-[2px] p-2.5 sm:static sm:inset-auto sm:z-auto sm:block sm:bg-transparent sm:dark:bg-transparent sm:backdrop-blur-none sm:p-0"
           >
-            {!hasAnyData ? (
-              <div className="py-6 text-center text-xs text-gris-500 dark:text-dark-muted">
-                No hay fechas con información registrada todavía.
+            <div
+              role="dialog"
+              aria-label={`Calendario para ${label}`}
+              className={`w-full max-w-[360px] sm:w-[296px] sm:max-w-none sm:absolute sm:z-50 sm:mt-1.5 rounded-2xl border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-surface shadow-2xl ring-1 ring-gris-900/10 dark:ring-white/5 p-4 pb-safe sm:p-3.5 space-y-3 animate-slu-sheet-up sm:animate-slu-panel-in ${
+                align === 'right' ? 'sm:right-0' : 'sm:left-0'
+              }`}
+            >
+              <div className="flex sm:hidden items-center justify-between pb-2 border-b border-gris-200 dark:border-dark-border">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-gris-900 dark:text-dark-text">
+                  <Calendar className="h-3.5 w-3.5 text-dorado-700 dark:text-dorado-300" />
+                  <span>{label}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  aria-label="Cerrar calendario"
+                  className="h-8 w-8 rounded-lg flex items-center justify-center text-gris-500 dark:text-dark-muted hover:bg-gris-100 dark:hover:bg-dark-elevated cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-            ) : (
-              <>
-                <div className="flex items-center justify-between gap-1">
-                  <button
-                    type="button"
-                    disabled={!canGoPrev}
-                    onClick={handlePrev}
-                    aria-label="Anterior"
-                    className="h-8 w-8 rounded-lg border border-gris-300 dark:border-dark-border bg-gris-100/80 dark:bg-dark-elevated flex items-center justify-center text-gris-700 dark:text-dark-text hover:border-dorado-600 hover:text-guindo-900 dark:hover:text-dorado-300 transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
 
-                  <div className="flex items-center gap-1">
-                    {viewMode === 'days' && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => setViewMode('months')}
-                          title="Elegir mes con datos"
-                          className="px-2.5 py-1 rounded-lg text-xs font-bold text-gris-900 dark:text-dark-text hover:bg-guindo-50 dark:hover:bg-dark-elevated hover:text-guindo-900 dark:hover:text-dorado-300 transition-colors cursor-pointer"
-                        >
-                          {mesActualLabel}
-                        </button>
+              {!hasAnyData ? (
+                <div className="py-6 text-center text-xs text-gris-500 dark:text-dark-muted">
+                  No hay fechas con información registrada todavía.
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between gap-1">
+                    <button
+                      type="button"
+                      disabled={!canGoPrev}
+                      onClick={handlePrev}
+                      aria-label="Anterior"
+                      className="h-9 w-9 sm:h-8 sm:w-8 rounded-lg border border-gris-300 dark:border-dark-border bg-gris-100/80 dark:bg-dark-elevated flex items-center justify-center text-gris-700 dark:text-dark-text hover:border-dorado-600 hover:text-guindo-900 dark:hover:text-dorado-300 transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+
+                    <div className="flex items-center gap-1">
+                      {viewMode === 'days' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setViewMode('months')}
+                            title="Elegir mes con datos"
+                            className="px-2.5 py-1.5 sm:py-1 rounded-lg text-xs font-bold text-gris-900 dark:text-dark-text hover:bg-guindo-50 dark:hover:bg-dark-elevated hover:text-guindo-900 dark:hover:text-dorado-300 transition-colors cursor-pointer"
+                          >
+                            {mesActualLabel}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setViewMode('years')}
+                            title="Elegir año con datos"
+                            className="px-2 py-1.5 sm:py-1 rounded-lg text-xs font-bold text-dorado-700 dark:text-dorado-300 hover:bg-dorado-100/70 dark:hover:bg-dark-elevated transition-colors cursor-pointer tabular-nums"
+                          >
+                            {viewYear}
+                          </button>
+                        </>
+                      )}
+
+                      {viewMode === 'months' && (
                         <button
                           type="button"
                           onClick={() => setViewMode('years')}
-                          title="Elegir año con datos"
-                          className="px-2 py-1 rounded-lg text-xs font-bold text-dorado-700 dark:text-dorado-300 hover:bg-dorado-100/70 dark:hover:bg-dark-elevated transition-colors cursor-pointer tabular-nums"
+                          className="px-3 py-1.5 sm:py-1 rounded-lg text-xs font-bold text-gris-900 dark:text-dark-text hover:bg-guindo-50 dark:hover:bg-dark-elevated hover:text-guindo-900 dark:hover:text-dorado-300 transition-colors cursor-pointer tabular-nums"
                         >
-                          {viewYear}
+                          Año {viewYear}
                         </button>
-                      </>
-                    )}
+                      )}
 
-                    {viewMode === 'months' && (
-                      <button
-                        type="button"
-                        onClick={() => setViewMode('years')}
-                        className="px-3 py-1 rounded-lg text-xs font-bold text-gris-900 dark:text-dark-text hover:bg-guindo-50 dark:hover:bg-dark-elevated hover:text-guindo-900 dark:hover:text-dorado-300 transition-colors cursor-pointer tabular-nums"
-                      >
-                        Año {viewYear}
-                      </button>
-                    )}
-
-                    {viewMode === 'years' && (
-                      <span className="px-2.5 py-1 text-xs font-bold text-gris-900 dark:text-dark-text tabular-nums">
-                        {restrictToAvailable
-                          ? 'Años con registros'
-                          : `${yearBlockStart} – ${yearBlockStart + 11}`}
-                      </span>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={!canGoNext}
-                    onClick={handleNext}
-                    aria-label="Siguiente"
-                    className="h-8 w-8 rounded-lg border border-gris-300 dark:border-dark-border bg-gris-100/80 dark:bg-dark-elevated flex items-center justify-center text-gris-700 dark:text-dark-text hover:border-dorado-600 hover:text-guindo-900 dark:hover:text-dorado-300 transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </div>
-
-                {viewMode === 'days' && (
-                  <div className="space-y-1.5">
-                    {selectionMode === 'week' ? (
-                      <p className="text-[10px] text-center font-medium text-dorado-700 dark:text-dorado-300">
-                        Solo están habilitadas las semanas con información (Lun–Dom)
-                      </p>
-                    ) : restrictToAvailable ? (
-                      <p className="text-[10px] text-center font-medium text-gris-500 dark:text-dark-muted">
-                        Solo están habilitados los días con registros cargados
-                      </p>
-                    ) : null}
-
-                    <div className="grid grid-cols-7 gap-0.5 text-center">
-                      {DIAS_SEMANA.map((dia) => (
-                        <span
-                          key={dia}
-                          className="py-1 text-[10px] font-bold uppercase tracking-wider text-gris-500 dark:text-dark-muted"
-                        >
-                          {dia}
+                      {viewMode === 'years' && (
+                        <span className="px-2.5 py-1 text-xs font-bold text-gris-900 dark:text-dark-text tabular-nums">
+                          {restrictToAvailable
+                            ? 'Años con registros'
+                            : `${yearBlockStart} – ${yearBlockStart + 11}`}
                         </span>
-                      ))}
+                      )}
                     </div>
 
-                    <div
-                      className="grid grid-cols-7 gap-y-0.5"
-                      onMouseLeave={() => setHoveredIso(null)}
+                    <button
+                      type="button"
+                      disabled={!canGoNext}
+                      onClick={handleNext}
+                      aria-label="Siguiente"
+                      className="h-9 w-9 sm:h-8 sm:w-8 rounded-lg border border-gris-300 dark:border-dark-border bg-gris-100/80 dark:bg-dark-elevated flex items-center justify-center text-gris-700 dark:text-dark-text hover:border-dorado-600 hover:text-guindo-900 dark:hover:text-dorado-300 transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
                     >
-                      {cells.map((cell) => {
-                        const selectable = isCellSelectable(cell.iso)
-                        const hasExactDayData =
-                          !restrictToAvailable ||
-                          Boolean(disponibilidad?.fechasSet.has(cell.iso))
-                        const isSelectedDay =
-                          selectionMode === 'day' && value === cell.iso
-                        const isInSelectedWeek =
-                          selectedWeekBounds !== null &&
-                          cell.iso >= selectedWeekBounds.fechaInicio &&
-                          cell.iso <= selectedWeekBounds.fechaFin
-                        const isInHoveredWeek =
-                          selectable &&
-                          hoveredWeekBounds !== null &&
-                          cell.iso >= hoveredWeekBounds.fechaInicio &&
-                          cell.iso <= hoveredWeekBounds.fechaFin
-                        const isRangeEdge =
-                          selectionMode === 'day' &&
-                          (cell.iso === effectiveRangeStart ||
-                            cell.iso === effectiveRangeEnd)
-                        const isInRange =
-                          selectionMode === 'day' &&
-                          Boolean(effectiveRangeStart && effectiveRangeEnd) &&
-                          cell.iso > (effectiveRangeStart ?? '') &&
-                          cell.iso < (effectiveRangeEnd ?? '')
-                        const isToday = cell.iso === todayIso
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </div>
 
-                        let cellClasses =
-                          'text-gris-900 dark:text-dark-text font-semibold hover:bg-guindo-50 dark:hover:bg-dark-elevated hover:text-guindo-900 dark:hover:text-dorado-300 cursor-pointer'
+                  {viewMode === 'days' && (
+                    <div className="space-y-1.5">
+                      {selectionMode === 'week' ? (
+                        <p className="text-[11px] sm:text-[10px] text-center font-medium text-dorado-700 dark:text-dorado-300">
+                          Solo están habilitadas las semanas con información (Lun–Dom)
+                        </p>
+                      ) : restrictToAvailable ? (
+                        <p className="text-[11px] sm:text-[10px] text-center font-medium text-gris-500 dark:text-dark-muted">
+                          Solo están habilitados los días con registros cargados
+                        </p>
+                      ) : null}
 
-                        if (!selectable) {
-                          cellClasses =
-                            'text-gris-300 dark:text-dark-muted/25 cursor-not-allowed'
-                        } else if (!cell.inCurrentMonth) {
-                          cellClasses =
-                            'text-gris-500 dark:text-dark-muted/65 hover:bg-gris-100/70 dark:hover:bg-dark-elevated/60 cursor-pointer'
-                        }
+                      <div className="grid grid-cols-7 gap-0.5 text-center">
+                        {DIAS_SEMANA.map((dia) => (
+                          <span
+                            key={dia}
+                            className="py-1 text-[10px] font-bold uppercase tracking-wider text-gris-500 dark:text-dark-muted"
+                          >
+                            {dia}
+                          </span>
+                        ))}
+                      </div>
 
-                        if (isInRange || isInHoveredWeek) {
-                          cellClasses = selectable
-                            ? 'bg-dorado-100/80 dark:bg-dorado-500/20 text-guindo-900 dark:text-dorado-300 font-semibold rounded-none cursor-pointer'
-                            : 'bg-dorado-100/35 dark:bg-dorado-500/10 text-gris-500/60 dark:text-dark-muted/40 rounded-none cursor-not-allowed'
-                        }
+                      <div
+                        className="grid grid-cols-7 gap-y-0.5"
+                        onMouseLeave={() => setHoveredIso(null)}
+                      >
+                        {cells.map((cell) => {
+                          const selectable = isCellSelectable(cell.iso)
+                          const hasExactDayData =
+                            !restrictToAvailable ||
+                            Boolean(disponibilidad?.fechasSet.has(cell.iso))
+                          const isSelectedDay =
+                            selectionMode === 'day' && value === cell.iso
+                          const isInSelectedWeek =
+                            selectedWeekBounds !== null &&
+                            cell.iso >= selectedWeekBounds.fechaInicio &&
+                            cell.iso <= selectedWeekBounds.fechaFin
+                          const isInHoveredWeek =
+                            selectable &&
+                            hoveredWeekBounds !== null &&
+                            cell.iso >= hoveredWeekBounds.fechaInicio &&
+                            cell.iso <= hoveredWeekBounds.fechaFin
+                          const isRangeEdge =
+                            selectionMode === 'day' &&
+                            (cell.iso === effectiveRangeStart ||
+                              cell.iso === effectiveRangeEnd)
+                          const isInRange =
+                            selectionMode === 'day' &&
+                            Boolean(effectiveRangeStart && effectiveRangeEnd) &&
+                            cell.iso > (effectiveRangeStart ?? '') &&
+                            cell.iso < (effectiveRangeEnd ?? '')
+                          const isToday = cell.iso === todayIso
 
-                        if (isSelectedDay || isRangeEdge || isInSelectedWeek) {
-                          cellClasses =
-                            'bg-guindo-900 dark:bg-guindo-700 text-blanco font-bold shadow-xs cursor-pointer'
-                        }
+                          let cellClasses =
+                            'text-gris-900 dark:text-dark-text font-semibold hover:bg-guindo-50 dark:hover:bg-dark-elevated hover:text-guindo-900 dark:hover:text-dorado-300 cursor-pointer'
 
+                          if (!selectable) {
+                            cellClasses =
+                              'text-gris-300 dark:text-dark-muted/25 cursor-not-allowed'
+                          } else if (!cell.inCurrentMonth) {
+                            cellClasses =
+                              'text-gris-500 dark:text-dark-muted/65 hover:bg-gris-100/70 dark:hover:bg-dark-elevated/60 cursor-pointer'
+                          }
+
+                          if (isInRange || isInHoveredWeek) {
+                            cellClasses = selectable
+                              ? 'bg-dorado-100/80 dark:bg-dorado-500/20 text-guindo-900 dark:text-dorado-300 font-semibold rounded-none cursor-pointer'
+                              : 'bg-dorado-100/35 dark:bg-dorado-500/10 text-gris-500/60 dark:text-dark-muted/40 rounded-none cursor-not-allowed'
+                          }
+
+                          if (isSelectedDay || isRangeEdge || isInSelectedWeek) {
+                            cellClasses =
+                              'bg-guindo-900 dark:bg-guindo-700 text-blanco font-bold shadow-xs cursor-pointer'
+                          }
+
+                          return (
+                            <button
+                              key={cell.iso}
+                              type="button"
+                              disabled={!selectable}
+                              onMouseEnter={() => {
+                                if (selectionMode === 'week' && selectable) {
+                                  setHoveredIso(cell.iso)
+                                }
+                              }}
+                              onClick={() => handleSelectDay(cell.iso)}
+                              className={`relative h-10 sm:h-8 w-full rounded-lg text-xs tabular-nums transition-colors flex items-center justify-center ${cellClasses} ${
+                                isToday && !isSelectedDay && !isInSelectedWeek && selectable
+                                  ? 'ring-1 ring-dorado-500/80 font-bold'
+                                  : ''
+                              }`}
+                            >
+                              <span>{cell.day}</span>
+                              {restrictToAvailable &&
+                                hasExactDayData &&
+                                cell.inCurrentMonth &&
+                                !isSelectedDay &&
+                                !isRangeEdge &&
+                                !isInSelectedWeek && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute bottom-1.5 sm:bottom-1 h-1 w-1 rounded-full bg-dorado-500 dark:bg-dorado-400"
+                                  />
+                                )}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {viewMode === 'months' && (
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {MESES_CATALOGO.filter((mes) =>
+                        availableMonthsInViewYear.includes(mes.value),
+                      ).map((mes) => {
+                        const idx = mes.value - 1
+                        const isCurrent = idx === viewMonth
                         return (
                           <button
-                            key={cell.iso}
+                            key={mes.value}
                             type="button"
-                            disabled={!selectable}
-                            onMouseEnter={() => {
-                              if (selectionMode === 'week' && selectable) {
-                                setHoveredIso(cell.iso)
-                              }
+                            onClick={() => {
+                              setViewMonth(idx)
+                              setViewMode('days')
                             }}
-                            onClick={() => handleSelectDay(cell.iso)}
-                            className={`relative h-8 w-full rounded-lg text-xs tabular-nums transition-colors flex items-center justify-center ${cellClasses} ${
-                              isToday && !isSelectedDay && !isInSelectedWeek && selectable
-                                ? 'ring-1 ring-dorado-500/80 font-bold'
-                                : ''
+                            className={`py-2.5 sm:py-2 px-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                              isCurrent
+                                ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
+                                : 'bg-gris-100/70 dark:bg-dark-elevated text-gris-800 dark:text-dark-text hover:bg-guindo-50 dark:hover:bg-guindo-900/40 hover:text-guindo-900 dark:hover:text-dorado-300'
                             }`}
                           >
-                            <span>{cell.day}</span>
-                            {restrictToAvailable &&
-                              hasExactDayData &&
-                              cell.inCurrentMonth &&
-                              !isSelectedDay &&
-                              !isRangeEdge &&
-                              !isInSelectedWeek && (
-                                <span
-                                  aria-hidden="true"
-                                  className="absolute bottom-1 h-1 w-1 rounded-full bg-dorado-500 dark:bg-dorado-400"
-                                />
-                              )}
+                            {mes.label}
                           </button>
                         )
                       })}
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {viewMode === 'months' && (
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {MESES_CATALOGO.filter((mes) =>
-                      availableMonthsInViewYear.includes(mes.value),
-                    ).map((mes) => {
-                      const idx = mes.value - 1
-                      const isCurrent = idx === viewMonth
-                      return (
-                        <button
-                          key={mes.value}
-                          type="button"
-                          onClick={() => {
-                            setViewMonth(idx)
-                            setViewMode('days')
-                          }}
-                          className={`py-2 px-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                            isCurrent
-                              ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
-                              : 'bg-gris-100/70 dark:bg-dark-elevated text-gris-800 dark:text-dark-text hover:bg-guindo-50 dark:hover:bg-guindo-900/40 hover:text-guindo-900 dark:hover:text-dorado-300'
-                          }`}
-                        >
-                          {mes.label}
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-
-                {viewMode === 'years' && (
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {yearsGrid.map((year) => {
-                      const isCurrent = year === viewYear
-                      return (
-                        <button
-                          key={year}
-                          type="button"
-                          onClick={() => {
-                            setViewYear(year)
-                            const monthsOfYear =
-                              disponibilidad?.mesesByAnio.get(year) ?? []
-                            if (
-                              restrictToAvailable &&
-                              monthsOfYear.length > 0 &&
-                              !monthsOfYear.includes(viewMonth + 1)
-                            ) {
-                              setViewMonth(monthsOfYear[monthsOfYear.length - 1] - 1)
-                            }
-                            setViewMode('months')
-                          }}
-                          className={`py-2 px-2 rounded-xl text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
-                            isCurrent
-                              ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
-                              : 'bg-gris-100/70 dark:bg-dark-elevated text-gris-800 dark:text-dark-text hover:bg-guindo-50 dark:hover:bg-guindo-900/40 hover:text-guindo-900 dark:hover:text-dorado-300'
-                          }`}
-                        >
-                          {year}
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-              </>
-            )}
-
-            <div className="pt-2 border-t border-gris-200 dark:border-dark-border flex items-center justify-between gap-2 text-[11px]">
-              {restrictToAvailable && disponibilidad?.maxFecha ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const latest = parseIsoDate(disponibilidad.maxFecha!)
-                    if (!latest) return
-                    setViewYear(latest.getFullYear())
-                    setViewMonth(latest.getMonth())
-                    setViewMode('days')
-                  }}
-                  className="font-semibold text-guindo-900 dark:text-dorado-300 hover:underline cursor-pointer"
-                >
-                  Último día con datos
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const now = new Date()
-                    setViewYear(now.getFullYear())
-                    setViewMonth(now.getMonth())
-                    setViewMode('days')
-                  }}
-                  className="font-semibold text-guindo-900 dark:text-dorado-300 hover:underline cursor-pointer"
-                >
-                  Ir a hoy
-                </button>
+                  {viewMode === 'years' && (
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {yearsGrid.map((year) => {
+                        const isCurrent = year === viewYear
+                        return (
+                          <button
+                            key={year}
+                            type="button"
+                            onClick={() => {
+                              setViewYear(year)
+                              const monthsOfYear =
+                                disponibilidad?.mesesByAnio.get(year) ?? []
+                              if (
+                                restrictToAvailable &&
+                                monthsOfYear.length > 0 &&
+                                !monthsOfYear.includes(viewMonth + 1)
+                              ) {
+                                setViewMonth(monthsOfYear[monthsOfYear.length - 1] - 1)
+                              }
+                              setViewMode('months')
+                            }}
+                            className={`py-2.5 sm:py-2 px-2 rounded-xl text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
+                              isCurrent
+                                ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
+                                : 'bg-gris-100/70 dark:bg-dark-elevated text-gris-800 dark:text-dark-text hover:bg-guindo-50 dark:hover:bg-guindo-900/40 hover:text-guindo-900 dark:hover:text-dorado-300'
+                            }`}
+                          >
+                            {year}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </>
               )}
 
-              <div className="flex items-center gap-3">
-                {value && selectionMode === 'day' && (
+              <div className="pt-2 border-t border-gris-200 dark:border-dark-border flex items-center justify-between gap-2 text-xs sm:text-[11px]">
+                {restrictToAvailable && disponibilidad?.maxFecha ? (
                   <button
                     type="button"
                     onClick={() => {
-                      onChange('')
-                      setIsOpen(false)
+                      const latest = parseIsoDate(disponibilidad.maxFecha!)
+                      if (!latest) return
+                      setViewYear(latest.getFullYear())
+                      setViewMonth(latest.getMonth())
+                      setViewMode('days')
                     }}
-                    className="font-semibold text-gris-500 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text cursor-pointer"
+                    className="py-1 sm:py-0 font-semibold text-guindo-900 dark:text-dorado-300 hover:underline cursor-pointer"
                   >
-                    Limpiar
+                    Último día con datos
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const now = new Date()
+                      setViewYear(now.getFullYear())
+                      setViewMonth(now.getMonth())
+                      setViewMode('days')
+                    }}
+                    className="py-1 sm:py-0 font-semibold text-guindo-900 dark:text-dorado-300 hover:underline cursor-pointer"
+                  >
+                    Ir a hoy
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => setIsOpen(false)}
-                  className="font-semibold text-gris-500 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text cursor-pointer"
-                >
-                  Cerrar
-                </button>
+
+                <div className="flex items-center gap-3">
+                  {value && selectionMode === 'day' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChange('')
+                        setIsOpen(false)
+                      }}
+                      className="py-1 sm:py-0 font-semibold text-gris-500 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text cursor-pointer"
+                    >
+                      Limpiar
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setIsOpen(false)}
+                    className="py-1 sm:py-0 font-semibold text-gris-500 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text cursor-pointer"
+                  >
+                    Cerrar
+                  </button>
+                </div>
               </div>
             </div>
           </div>

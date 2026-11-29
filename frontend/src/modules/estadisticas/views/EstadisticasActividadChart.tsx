@@ -35,7 +35,7 @@ export function EstadisticasActividadChart() {
   }, [state.estadisticas, totalActividades, colors.activityColors])
 
   return (
-    <section className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm p-5 flex flex-col gap-4 transition-colors duration-200 h-full">
+    <section className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm p-4 sm:p-5 flex flex-col gap-4 transition-colors duration-200 h-full">
       <div className="flex items-start justify-between gap-2.5">
         <div className="flex items-start gap-2.5">
           <div className="h-9 w-9 rounded-xl bg-gris-100 dark:bg-dark-elevated text-gris-700 dark:text-dark-muted flex items-center justify-center shrink-0 border border-gris-300 dark:border-dark-border">

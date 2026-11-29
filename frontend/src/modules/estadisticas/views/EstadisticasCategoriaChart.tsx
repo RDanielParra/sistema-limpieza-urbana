@@ -98,25 +98,25 @@ export function EstadisticasCategoriaChart() {
   const selectedIds = state.filtros.categoriaIds ?? []
 
   return (
-    <section className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm p-5 flex flex-col gap-4 transition-colors duration-200">
+    <section className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm p-4 sm:p-5 flex flex-col gap-4 transition-colors duration-200">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2.5">
           <div className="h-9 w-9 rounded-xl bg-dorado-100 dark:bg-dorado-500/15 text-dorado-700 dark:text-dorado-300 border border-dorado-500/35 dark:border-dorado-400/25 flex items-center justify-center shrink-0">
             <PieChartIcon className="h-4.5 w-4.5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-gris-900 dark:text-dark-text">
+            <h2 className="text-sm sm:text-base font-bold text-gris-900 dark:text-dark-text">
               Desglose por categoría
             </h2>
             <p className="text-xs text-gris-500 dark:text-dark-muted">
-              Distribución por origen de solicitud ({metricaConfig.unit}). Haz clic en una categoría para filtrar.
+              Distribución por origen de solicitud ({metricaConfig.unit}). Toca una categoría para filtrar.
             </p>
           </div>
         </div>
       </div>
 
       {rows.length === 0 ? (
-        <div className="flex-1 min-h-[260px] flex flex-col items-center justify-center rounded-xl border border-dashed border-gris-300 dark:border-dark-border text-center px-4">
+        <div className="flex-1 min-h-[220px] sm:min-h-[260px] flex flex-col items-center justify-center rounded-xl border border-dashed border-gris-300 dark:border-dark-border text-center px-4">
           <p className="text-sm font-semibold text-gris-700 dark:text-dark-text">
             Sin datos por categoría
           </p>
@@ -126,7 +126,7 @@ export function EstadisticasCategoriaChart() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center flex-1">
-          <div className="md:col-span-5 relative h-[230px]">
+          <div className="md:col-span-5 relative h-[210px] sm:h-[230px]">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -135,8 +135,8 @@ export function EstadisticasCategoriaChart() {
                   nameKey="categoria"
                   cx="50%"
                   cy="50%"
-                  innerRadius={58}
-                  outerRadius={88}
+                  innerRadius={54}
+                  outerRadius={82}
                   paddingAngle={3}
                   stroke="none"
                 >

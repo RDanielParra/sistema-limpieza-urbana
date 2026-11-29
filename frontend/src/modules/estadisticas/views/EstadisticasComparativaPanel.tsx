@@ -75,7 +75,7 @@ function CompareTooltip({
   const delta = calculatePercentDelta(row.periodoA, row.periodoB)
 
   return (
-    <div className="rounded-xl border border-gris-300 dark:border-dark-border bg-blanco/95 dark:bg-dark-surface/95 backdrop-blur-xs shadow-lg px-3.5 py-2.5 text-xs min-w-[215px]">
+    <div className="rounded-xl border border-gris-300 dark:border-dark-border bg-blanco/95 dark:bg-dark-surface/95 backdrop-blur-xs shadow-lg px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs min-w-[180px] max-w-[calc(100vw-2rem)]">
       <p className="font-bold text-gris-900 dark:text-dark-text border-b border-gris-300/80 dark:border-dark-border pb-1.5 mb-1.5">
         {row.label}
       </p>
@@ -285,14 +285,14 @@ export function EstadisticasComparativaPanel() {
   const selectedCatIds = state.filtros.categoriaIds ?? []
 
   return (
-    <div className="space-y-5">
-      <section className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm p-5 space-y-4 transition-colors duration-200">
+    <div className="space-y-4 sm:space-y-5">
+      <section className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm p-4 sm:p-5 space-y-4 transition-colors duration-200">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3.5 border-b border-gris-300/80 dark:border-dark-border">
           <div className="flex items-center gap-2.5">
             <div className="h-9 w-9 rounded-xl bg-dorado-100 dark:bg-dorado-500/15 text-dorado-700 dark:text-dorado-300 border border-dorado-500/35 dark:border-dorado-400/25 flex items-center justify-center shrink-0">
               <GitCompareArrows className="h-4.5 w-4.5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2 className="text-sm font-bold text-gris-900 dark:text-dark-text">
                 Comparador de periodos
               </h2>
@@ -306,7 +306,7 @@ export function EstadisticasComparativaPanel() {
             ref={tipoTabsRef}
             role="tablist"
             aria-label="Tipo de comparativa"
-            className="relative inline-flex rounded-xl bg-gris-100 dark:bg-dark-elevated p-1 border border-gris-300 dark:border-dark-border self-start lg:self-auto"
+            className="relative flex w-full sm:inline-flex sm:w-auto rounded-xl bg-gris-100 dark:bg-dark-elevated p-1 border border-gris-300 dark:border-dark-border"
           >
             {tipoIndicator.visible && (
               <span
@@ -341,13 +341,13 @@ export function EstadisticasComparativaPanel() {
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => setTipo(tab.id)}
-                  className={`relative z-10 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-200 cursor-pointer ${
+                  className={`relative z-10 flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-colors duration-200 cursor-pointer whitespace-nowrap ${
                     isActive
                       ? 'text-blanco'
                       : 'text-gris-700 dark:text-dark-muted hover:text-guindo-900 dark:hover:text-dark-text'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
                   <span>{tab.label}</span>
                 </button>
               )
@@ -360,7 +360,7 @@ export function EstadisticasComparativaPanel() {
             Aún no hay periodos cargados en la base de datos para comparar.
           </div>
         ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-11 gap-3 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-11 gap-2.5 sm:gap-3 items-center">
           {/* Periodo A */}
           <div className="lg:col-span-5 rounded-xl border-2 border-guindo-900/30 dark:border-guindo-600/60 bg-guindo-50/45 dark:bg-guindo-950/35 p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
@@ -371,7 +371,7 @@ export function EstadisticasComparativaPanel() {
                 />
                 <span>Periodo A (Principal)</span>
               </span>
-              <span className="text-[11px] font-semibold text-guindo-800 dark:text-dorado-300">
+              <span className="text-[11px] font-semibold text-guindo-800 dark:text-dorado-300 truncate">
                 {periodoA.label}
               </span>
             </div>
@@ -387,7 +387,7 @@ export function EstadisticasComparativaPanel() {
                     mesA: Number(mesStr),
                   })
                 }}
-                className="w-full rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-canvas px-3 py-2 text-xs font-semibold text-gris-900 dark:text-dark-text focus:outline-none focus:border-guindo-900 dark:focus:border-dorado-400"
+                className="w-full rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-canvas px-3 py-2.5 sm:py-2 text-base sm:text-xs font-semibold text-gris-900 dark:text-dark-text focus:outline-none focus:border-guindo-900 dark:focus:border-dorado-400"
               >
                 {disponibilidad.meses.map((item) => (
                   <option key={item.periodo} value={item.periodo}>
@@ -416,7 +416,7 @@ export function EstadisticasComparativaPanel() {
                     key={anio}
                     type="button"
                     onClick={() => updateConfig({ anioA: anio })}
-                    className={`flex-1 min-w-[84px] py-2 rounded-lg text-xs font-bold tabular-nums transition-colors cursor-pointer ${
+                    className={`flex-1 min-w-[84px] py-2.5 sm:py-2 rounded-lg text-xs font-bold tabular-nums transition-colors cursor-pointer ${
                       config.anioA === anio
                         ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
                         : 'bg-blanco dark:bg-dark-canvas border border-gris-300 dark:border-dark-border text-gris-700 dark:text-dark-text hover:border-dorado-500'
@@ -438,7 +438,7 @@ export function EstadisticasComparativaPanel() {
               aria-label="Intercambiar Periodo A y Periodo B"
               className="h-9 w-9 rounded-full border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated text-gris-700 dark:text-dark-text hover:border-dorado-500 hover:text-guindo-900 dark:hover:text-dorado-300 flex items-center justify-center shadow-xs transition-all duration-150 active:scale-95 cursor-pointer"
             >
-              <ArrowLeftRight className="h-4 w-4" />
+              <ArrowLeftRight className="h-4 w-4 rotate-90 lg:rotate-0 transition-transform" />
             </button>
           </div>
 
@@ -452,7 +452,7 @@ export function EstadisticasComparativaPanel() {
                 />
                 <span>Periodo B (Referencia)</span>
               </span>
-              <span className="text-[11px] font-semibold text-gris-700 dark:text-dark-text">
+              <span className="text-[11px] font-semibold text-gris-700 dark:text-dark-text truncate">
                 {periodoB.label}
               </span>
             </div>
@@ -468,7 +468,7 @@ export function EstadisticasComparativaPanel() {
                     mesB: Number(mesStr),
                   })
                 }}
-                className="w-full rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-canvas px-3 py-2 text-xs font-semibold text-gris-900 dark:text-dark-text focus:outline-none focus:border-dorado-500"
+                className="w-full rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-canvas px-3 py-2.5 sm:py-2 text-base sm:text-xs font-semibold text-gris-900 dark:text-dark-text focus:outline-none focus:border-dorado-500"
               >
                 {disponibilidad.meses.map((item) => (
                   <option key={item.periodo} value={item.periodo}>
@@ -498,7 +498,7 @@ export function EstadisticasComparativaPanel() {
                     key={anio}
                     type="button"
                     onClick={() => updateConfig({ anioB: anio })}
-                    className={`flex-1 min-w-[84px] py-2 rounded-lg text-xs font-bold tabular-nums transition-colors cursor-pointer ${
+                    className={`flex-1 min-w-[84px] py-2.5 sm:py-2 rounded-lg text-xs font-bold tabular-nums transition-colors cursor-pointer ${
                       config.anioB === anio
                         ? 'bg-dorado-600 dark:bg-dorado-500 text-blanco shadow-xs'
                         : 'bg-blanco dark:bg-dark-canvas border border-gris-300 dark:border-dark-border text-gris-700 dark:text-dark-text hover:border-dorado-500'
@@ -584,8 +584,8 @@ export function EstadisticasComparativaPanel() {
                 </span>
               </div>
 
-              <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-                {METRICAS_CONFIG.map((metrica) => {
+              <section className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
+                {METRICAS_CONFIG.map((metrica, idx) => {
                   const valA = resultadoA.totales[metrica.key]
                   const valB = resultadoB.totales[metrica.key]
                   const diff = valA - valB
@@ -599,7 +599,9 @@ export function EstadisticasComparativaPanel() {
                       key={metrica.key}
                       type="button"
                       onClick={() => setMetricaActiva(metrica.key)}
-                      className={`text-left rounded-2xl border p-4 transition-all cursor-pointer ${
+                      className={`text-left rounded-2xl border p-3.5 sm:p-4 transition-all active:scale-[0.99] cursor-pointer ${
+                        idx === 0 ? 'col-span-2 sm:col-span-1' : ''
+                      } ${
                         isSelected
                           ? 'bg-guindo-50/90 dark:bg-guindo-950/60 border-guindo-900/65 dark:border-dorado-400/70 shadow-sm ring-1 ring-guindo-900/15 dark:ring-transparent'
                           : 'bg-blanco dark:bg-dark-surface border-gris-300 dark:border-dark-border shadow-xs hover:border-dorado-600/80 hover:shadow-sm'
@@ -607,7 +609,7 @@ export function EstadisticasComparativaPanel() {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
-                          className={`text-[11px] font-semibold uppercase tracking-wider truncate ${
+                          className={`text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider truncate ${
                             isSelected
                               ? 'text-guindo-900 dark:text-dorado-300'
                               : 'text-gris-500 dark:text-dark-muted'
@@ -622,7 +624,7 @@ export function EstadisticasComparativaPanel() {
                               ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
                               : isNegative
                                 ? 'bg-rose-100 dark:bg-rose-500/15 text-rose-800 dark:text-rose-300'
-                                : 'bg-gris-100 dark:bg-dark-elevated text-gris-600 dark:text-dark-muted'
+                                : 'bg-gris-100 dark:bg-dark-elevated text-gris-700 dark:text-dark-muted'
                           }`}
                         >
                           {isPositive && <TrendingUp className="h-2.5 w-2.5" />}
@@ -640,14 +642,14 @@ export function EstadisticasComparativaPanel() {
 
                       <div className="mt-2.5 space-y-1">
                         <div className="flex items-baseline justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-gris-600 dark:text-dark-muted">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-gris-700 dark:text-dark-muted">
                             <span
                               className="h-2 w-2 rounded-full"
                               style={{ backgroundColor: colorA }}
                             />
                             <span>A</span>
                           </span>
-                          <span className="text-lg font-bold tabular-nums text-gris-900 dark:text-dark-text leading-none">
+                          <span className="text-base sm:text-lg font-bold tabular-nums text-gris-900 dark:text-dark-text leading-none">
                             {formatNumberEs(valA, metrica.decimals)}{' '}
                             <span className="text-[11px] font-semibold text-dorado-700 dark:text-dorado-300">
                               {metrica.unit}
@@ -663,13 +665,13 @@ export function EstadisticasComparativaPanel() {
                             />
                             <span>B</span>
                           </span>
-                          <span className="text-xs font-semibold tabular-nums text-gris-600 dark:text-dark-muted">
+                          <span className="text-xs font-semibold tabular-nums text-gris-700 dark:text-dark-muted">
                             {formatNumberEs(valB, metrica.decimals)} {metrica.unit}
                           </span>
                         </div>
                       </div>
 
-                      <div className="mt-2 pt-2 border-t border-gris-200/70 dark:border-dark-border text-[11px] text-gris-500 dark:text-dark-muted tabular-nums">
+                      <div className="mt-2 pt-2 border-t border-gris-200/70 dark:border-dark-border text-[11px] text-gris-500 dark:text-dark-muted tabular-nums truncate">
                         Dif:{' '}
                         <strong className="text-gris-800 dark:text-dark-text">
                           {diff > 0 ? '+' : ''}
@@ -683,10 +685,10 @@ export function EstadisticasComparativaPanel() {
             </div>
 
             {/* Grouped Charts */}
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-              <section className="xl:col-span-7 bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm p-5 space-y-4">
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5">
+              <section className="xl:col-span-7 bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm p-4 sm:p-5 space-y-4">
                 <div>
-                  <h3 className="text-base font-bold text-gris-900 dark:text-dark-text">
+                  <h3 className="text-sm sm:text-base font-bold text-gris-900 dark:text-dark-text">
                     {subPeriodTitle} · {metricaConfig.label}
                   </h3>
                   <p className="text-xs text-gris-500 dark:text-dark-muted">
@@ -695,15 +697,15 @@ export function EstadisticasComparativaPanel() {
                 </div>
 
                 {subPeriodRows.length === 0 ? (
-                  <div className="h-[290px] flex items-center justify-center rounded-xl border border-dashed border-gris-300 dark:border-dark-border text-xs text-gris-500 dark:text-dark-muted">
+                  <div className="h-[240px] sm:h-[290px] flex items-center justify-center rounded-xl border border-dashed border-gris-300 dark:border-dark-border text-xs text-gris-500 dark:text-dark-muted">
                     Sin registros en los periodos seleccionados.
                   </div>
                 ) : (
-                  <div className="h-[290px] w-full">
+                  <div className="h-[250px] sm:h-[290px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
                         data={subPeriodRows}
-                        margin={{ top: 8, right: 12, left: 0, bottom: 4 }}
+                        margin={{ top: 8, right: 8, left: -8, bottom: 4 }}
                       >
                         <CartesianGrid
                           strokeDasharray="3 3"
@@ -712,15 +714,15 @@ export function EstadisticasComparativaPanel() {
                         />
                         <XAxis
                           dataKey="label"
-                          tick={{ fill: colors.axisText, fontSize: 11 }}
+                          tick={{ fill: colors.axisText, fontSize: 10 }}
                           tickLine={false}
                           axisLine={{ stroke: colors.grid }}
                         />
                         <YAxis
-                          tick={{ fill: colors.axisText, fontSize: 11 }}
+                          tick={{ fill: colors.axisText, fontSize: 10 }}
                           tickLine={false}
                           axisLine={false}
-                          width={52}
+                          width={48}
                           tickFormatter={(val: number) => formatCompactEs(val)}
                         />
                         <Tooltip
@@ -736,7 +738,7 @@ export function EstadisticasComparativaPanel() {
                           }
                         />
                         <Legend
-                          wrapperStyle={{ fontSize: 12 }}
+                          wrapperStyle={{ fontSize: 11 }}
                           formatter={(val) =>
                             val === 'periodoA' ? periodoA.label : periodoB.label
                           }
@@ -761,9 +763,9 @@ export function EstadisticasComparativaPanel() {
                 )}
               </section>
 
-              <section className="xl:col-span-5 bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm p-5 space-y-4">
+              <section className="xl:col-span-5 bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm p-4 sm:p-5 space-y-4">
                 <div>
-                  <h3 className="text-base font-bold text-gris-900 dark:text-dark-text">
+                  <h3 className="text-sm sm:text-base font-bold text-gris-900 dark:text-dark-text">
                     Comparativa por categoría
                   </h3>
                   <p className="text-xs text-gris-500 dark:text-dark-muted">
@@ -772,16 +774,16 @@ export function EstadisticasComparativaPanel() {
                 </div>
 
                 {categoriaCompareRows.length === 0 ? (
-                  <div className="h-[290px] flex items-center justify-center rounded-xl border border-dashed border-gris-300 dark:border-dark-border text-xs text-gris-500 dark:text-dark-muted">
+                  <div className="h-[240px] sm:h-[290px] flex items-center justify-center rounded-xl border border-dashed border-gris-300 dark:border-dark-border text-xs text-gris-500 dark:text-dark-muted">
                     Sin datos de categorías en estos periodos.
                   </div>
                 ) : (
-                  <div className="h-[290px] w-full">
+                  <div className="h-[250px] sm:h-[290px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
                         data={categoriaCompareRows}
                         layout="vertical"
-                        margin={{ top: 6, right: 12, left: 6, bottom: 4 }}
+                        margin={{ top: 6, right: 10, left: 0, bottom: 4 }}
                       >
                         <CartesianGrid
                           strokeDasharray="3 3"
@@ -790,7 +792,7 @@ export function EstadisticasComparativaPanel() {
                         />
                         <XAxis
                           type="number"
-                          tick={{ fill: colors.axisText, fontSize: 11 }}
+                          tick={{ fill: colors.axisText, fontSize: 10 }}
                           tickLine={false}
                           axisLine={{ stroke: colors.grid }}
                           tickFormatter={(val: number) => formatCompactEs(val)}
@@ -798,8 +800,8 @@ export function EstadisticasComparativaPanel() {
                         <YAxis
                           type="category"
                           dataKey="label"
-                          width={102}
-                          tick={{ fill: colors.axisText, fontSize: 11, fontWeight: 600 }}
+                          width={88}
+                          tick={{ fill: colors.axisText, fontSize: 10, fontWeight: 600 }}
                           tickLine={false}
                           axisLine={false}
                         />
@@ -816,7 +818,7 @@ export function EstadisticasComparativaPanel() {
                           }
                         />
                         <Legend
-                          wrapperStyle={{ fontSize: 12 }}
+                          wrapperStyle={{ fontSize: 11 }}
                           formatter={(val) =>
                             val === 'periodoA' ? periodoA.label : periodoB.label
                           }
@@ -845,23 +847,78 @@ export function EstadisticasComparativaPanel() {
             {/* Acciones en sitio (referencia de frecuencia) */}
             {accionCompareRows.length > 0 && (
               <section className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm overflow-hidden">
-                <div className="px-5 py-4 border-b border-gris-300 dark:border-dark-border flex flex-wrap items-center justify-between gap-2">
+                <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-gris-300 dark:border-dark-border flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-base font-bold text-gris-900 dark:text-dark-text">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-sm sm:text-base font-bold text-gris-900 dark:text-dark-text">
                         Frecuencia de acciones en sitio
                       </h3>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gris-100 dark:bg-dark-elevated text-gris-700 dark:text-dark-muted border border-gris-300 dark:border-dark-border">
                         Solo referencia
                       </span>
                     </div>
-                    <p className="text-xs text-gris-500 dark:text-dark-muted">
+                    <p className="text-xs text-gris-500 dark:text-dark-muted mt-0.5">
                       Número de actividades en las que se marcó cada acción (BM, CZ, PB, LB…) entre {periodoA.label} y {periodoB.label}.
                     </p>
                   </div>
                 </div>
 
-                <div className="overflow-x-auto">
+                {/* Vista móvil en tarjetas */}
+                <div className="md:hidden divide-y divide-gris-300/75 dark:divide-dark-border/70">
+                  {accionCompareRows.map((row) => {
+                    const diff = row.valA - row.valB
+                    return (
+                      <div key={row.clave} className="p-3.5 space-y-2 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="px-2 py-0.5 rounded bg-gris-100 dark:bg-dark-elevated text-gris-900 dark:text-dark-text border border-gris-200 dark:border-dark-border font-bold text-[11px] shrink-0">
+                              {row.clave}
+                            </span>
+                            <span className="font-semibold text-gris-900 dark:text-dark-text truncate">
+                              {row.nombre}
+                            </span>
+                          </div>
+                          <span
+                            className={`shrink-0 tabular-nums font-bold text-[11px] ${
+                              diff > 0
+                                ? 'text-emerald-700 dark:text-emerald-300'
+                                : diff < 0
+                                  ? 'text-rose-700 dark:text-rose-300'
+                                  : 'text-gris-500 dark:text-dark-muted'
+                            }`}
+                          >
+                            {diff > 0 ? '+' : ''}
+                            {formatNumberEs(diff, 0)}
+                            {row.delta !== null
+                              ? ` (${row.delta > 0 ? '+' : ''}${formatNumberEs(row.delta, 1)}%)`
+                              : ''}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 rounded-lg bg-gris-100/70 dark:bg-dark-canvas/50 px-2.5 py-1.5 text-[11px] tabular-nums">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-gris-500 dark:text-dark-muted truncate">
+                              {periodoA.label}
+                            </span>
+                            <strong className="text-gris-900 dark:text-dark-text shrink-0">
+                              {formatNumberEs(row.valA, 0)}
+                            </strong>
+                          </div>
+                          <div className="flex items-center justify-between gap-1 border-l border-gris-300/70 dark:border-dark-border pl-2">
+                            <span className="text-gris-500 dark:text-dark-muted truncate">
+                              {periodoB.label}
+                            </span>
+                            <span className="font-semibold text-gris-700 dark:text-dark-muted shrink-0">
+                              {formatNumberEs(row.valB, 0)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+
+                {/* Vista escritorio en tabla */}
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="bg-gris-100 dark:bg-dark-elevated/90 text-[10px] font-bold uppercase tracking-wider text-gris-700 dark:text-dorado-300/90 border-b border-gris-300 dark:border-dark-border">
@@ -891,7 +948,7 @@ export function EstadisticasComparativaPanel() {
                             <td className="py-2.5 px-4 text-right font-bold tabular-nums text-gris-900 dark:text-dark-text">
                               {formatNumberEs(row.valA, 0)} act.
                             </td>
-                            <td className="py-2.5 px-4 text-right tabular-nums text-gris-600 dark:text-dark-muted">
+                            <td className="py-2.5 px-4 text-right tabular-nums text-gris-700 dark:text-dark-muted">
                               {formatNumberEs(row.valB, 0)} act.
                             </td>
                             <td className="py-2.5 px-4 text-right tabular-nums font-bold">
