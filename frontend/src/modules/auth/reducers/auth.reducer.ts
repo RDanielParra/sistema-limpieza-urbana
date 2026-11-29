@@ -5,6 +5,7 @@ export const EMPTY_AUTH_STATE: AuthState = {
   usuario: null,
   token: null,
   isAuthenticated: false,
+  sessionNotice: null,
 }
 
 export function createInitialAuthState(): AuthState {
@@ -18,6 +19,7 @@ export function createInitialAuthState(): AuthState {
     usuario: storedSession.usuario,
     token: storedSession.token,
     isAuthenticated: true,
+    sessionNotice: null,
   }
 }
 
@@ -28,10 +30,28 @@ export function authReducer(state: AuthState, action: AuthAction): AuthState {
         usuario: action.payload.usuario,
         token: action.payload.token,
         isAuthenticated: true,
+        sessionNotice: null,
+      }
+
+    case 'UPDATE_USER':
+      if (!state.isAuthenticated) return state
+      return {
+        ...state,
+        usuario: action.payload,
       }
 
     case 'LOGOUT':
-      return EMPTY_AUTH_STATE
+      return {
+        ...EMPTY_AUTH_STATE,
+        sessionNotice: action.payload?.reason ?? null,
+      }
+
+    case 'CLEAR_SESSION_NOTICE':
+      if (state.sessionNotice === null) return state
+      return {
+        ...state,
+        sessionNotice: null,
+      }
 
     default:
       return state

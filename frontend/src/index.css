@@ -60,3 +60,17 @@
     appearance: textfield;
   }
 }
+
+@keyframes slu-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.animate-slu-indeterminate {
+  width: 42%;
+  animation: slu-indeterminate 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}

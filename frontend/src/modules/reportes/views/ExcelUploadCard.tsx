@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 import { MONTHS_ES, type CargaMensualDto } from '../models/reporte.model'
+import { MAX_EXCEL_FILE_BYTES } from '../services/reportes.service'
 
 interface ExcelUploadCardProps {
   externalError: string | null
@@ -49,6 +50,12 @@ export function ExcelUploadCard({
 
     if (file.size === 0) {
       setValidationError('El archivo seleccionado está vacío.')
+      setSelectedFile(null)
+      return
+    }
+
+    if (file.size > MAX_EXCEL_FILE_BYTES) {
+      setValidationError('El archivo excede el tamaño máximo permitido de 10 MB.')
       setSelectedFile(null)
       return
     }
@@ -166,7 +173,7 @@ export function ExcelUploadCard({
               <strong className="text-gris-700 dark:text-dark-text">.xlsx</strong>{' '}
               y{' '}
               <strong className="text-gris-700 dark:text-dark-text">.xls</strong>{' '}
-              · Hojas nombradas por día (1 al 31)
+              (máx. 10 MB) · Hojas nombradas por día (1 al 31)
             </p>
           </div>
 

@@ -445,12 +445,16 @@ export function EstadisticasBuscadorPanel() {
                         </span>
                       </div>
                       <div className="mt-1 flex items-center gap-2 flex-wrap text-[11px] text-gris-500 dark:text-dark-muted">
-                        <span className="truncate">{registro.solicitadoRaw}</span>
-                        {registro.numeroOficio && (
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-dorado-100/80 dark:bg-dorado-500/15 text-dorado-700 dark:text-dorado-300 border border-dorado-500/35 font-mono text-[10px] font-semibold">
+                        {registro.numeroOficio ? (
+                          <span
+                            title={registro.solicitadoRaw}
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-dorado-100/80 dark:bg-dorado-500/15 text-dorado-700 dark:text-dorado-300 border border-dorado-500/35 font-mono text-[10px] font-semibold"
+                          >
                             <FileText className="h-2.5 w-2.5" />
                             {registro.numeroOficio}
                           </span>
+                        ) : (
+                          <span className="truncate">{registro.solicitadoRaw}</span>
                         )}
                       </div>
                     </td>

@@ -10,6 +10,7 @@ export interface AuthContextValue {
   state: AuthState
   loginSuccess: (session: AuthSession) => void
   logout: () => void
+  clearSessionNotice: () => void
   canAccess: (moduleKey: ModuleKey) => boolean
   allowedModules: readonly ModuleRouteConfig[]
   defaultRoute: string
