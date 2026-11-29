@@ -26,15 +26,17 @@ import { EstadisticasDatePicker } from './EstadisticasDatePicker'
 const TEMPORAL_TABS: readonly {
   id: FiltroTemporalModo
   label: string
+  shortLabel: string
   hint: string
 }[] = [
-  { id: 'mes', label: 'Por mes', hint: 'Elige un mes en un clic' },
+  { id: 'mes', label: 'Por mes', shortLabel: 'Mes', hint: 'Elige un mes en un clic' },
   {
     id: 'rango',
     label: 'Por rango de fechas',
+    shortLabel: 'Rango',
     hint: 'Usa el calendario interactivo',
   },
-  { id: 'anio', label: 'Por año', hint: 'Consulta un año completo' },
+  { id: 'anio', label: 'Por año', shortLabel: 'Año', hint: 'Consulta un año completo' },
 ] as const
 
 export function EstadisticasFiltersBar() {
@@ -130,14 +132,14 @@ export function EstadisticasFiltersBar() {
   return (
     <section
       aria-label="Filtros de consulta estadística"
-      className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm p-5 space-y-4 transition-colors duration-200"
+      className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm p-4 sm:p-5 space-y-3.5 sm:space-y-4 transition-colors duration-200"
     >
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3.5 border-b border-gris-300/80 dark:border-dark-border">
         <div className="flex items-center gap-2.5">
           <div className="h-9 w-9 rounded-xl bg-guindo-100 dark:bg-guindo-900/50 text-guindo-900 dark:text-dorado-300 border border-guindo-900/15 dark:border-guindo-700/50 flex items-center justify-center shrink-0">
             <SlidersHorizontal className="h-4 w-4" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-sm font-bold text-gris-900 dark:text-dark-text flex items-center gap-2 flex-wrap">
               <span>Buscar por periodo y categoría</span>
               {activeFiltersCount > 0 ? (
@@ -160,7 +162,7 @@ export function EstadisticasFiltersBar() {
           ref={temporalTabsRef}
           role="tablist"
           aria-label="Modo de búsqueda temporal"
-          className="relative inline-flex rounded-xl bg-gris-100 dark:bg-dark-elevated p-1 border border-gris-300 dark:border-dark-border self-start lg:self-auto"
+          className="relative flex w-full sm:inline-flex sm:w-auto rounded-xl bg-gris-100 dark:bg-dark-elevated p-1 border border-gris-300 dark:border-dark-border"
         >
           {temporalIndicator.visible && (
             <span
@@ -188,24 +190,25 @@ export function EstadisticasFiltersBar() {
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => changeTemporalMode(tab.id)}
-                className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-200 cursor-pointer whitespace-nowrap ${
+                className={`relative z-10 flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-colors duration-200 cursor-pointer whitespace-nowrap ${
                   isActive
                     ? 'text-blanco'
                     : 'text-gris-700 dark:text-dark-muted hover:text-guindo-900 dark:hover:text-dark-text'
                 }`}
               >
-                {tab.id === 'mes' && <CalendarDays className="h-3.5 w-3.5" />}
-                {tab.id === 'rango' && <CalendarRange className="h-3.5 w-3.5" />}
-                {tab.id === 'anio' && <Layers className="h-3.5 w-3.5" />}
-                <span>{tab.label}</span>
+                {tab.id === 'mes' && <CalendarDays className="h-3.5 w-3.5 shrink-0" />}
+                {tab.id === 'rango' && <CalendarRange className="h-3.5 w-3.5 shrink-0" />}
+                {tab.id === 'anio' && <Layers className="h-3.5 w-3.5 shrink-0" />}
+                <span className="sm:hidden">{tab.shortLabel}</span>
+                <span className="hidden sm:inline">{tab.label}</span>
               </button>
             )
           })}
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 flex-wrap">
-        <span className="text-[11px] font-semibold text-gris-500 dark:text-dark-muted mr-1">
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap sm:overflow-visible">
+        <span className="text-[11px] font-semibold text-gris-500 dark:text-dark-muted mr-1 whitespace-nowrap shrink-0">
           Accesos rápidos:
         </span>
         {quickPresets.map((preset) => (
@@ -214,7 +217,7 @@ export function EstadisticasFiltersBar() {
             type="button"
             disabled={isBusy}
             onClick={() => void applyQuickPreset(preset)}
-            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-60 border ${
+            className={`px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 transition-all duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-60 border ${
               preset.isActive
                 ? 'bg-dorado-100 dark:bg-dorado-500/20 text-dorado-700 dark:text-dorado-300 border-dorado-600/70 dark:border-dorado-500/60 shadow-2xs'
                 : 'bg-blanco dark:bg-dark-elevated text-gris-700 dark:text-dark-muted hover:text-guindo-900 dark:hover:text-dark-text border-gris-300 dark:border-dark-border hover:border-dorado-600/70'
@@ -330,7 +333,7 @@ export function EstadisticasFiltersBar() {
                   )}
                 </div>
 
-                <div className="flex flex-wrap gap-2">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
                   {visibleMonths.map((m) => {
                     const isSelected = selectedMesNum === m.value
                     return (
@@ -346,7 +349,7 @@ export function EstadisticasFiltersBar() {
                         }
                         title={m.label}
                         aria-pressed={isSelected}
-                        className={`min-w-[88px] py-2 px-3.5 rounded-xl text-xs font-semibold transition-all duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-60 ${
+                        className={`sm:min-w-[88px] py-2.5 sm:py-2 px-3.5 rounded-xl text-xs font-semibold transition-all duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-60 ${
                           isSelected
                             ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs ring-2 ring-dorado-500/40'
                             : 'bg-blanco dark:bg-dark-surface text-gris-800 dark:text-dark-text border border-gris-300 dark:border-dark-border hover:border-dorado-600 hover:text-guindo-900 dark:hover:text-dorado-300'
@@ -417,7 +420,7 @@ export function EstadisticasFiltersBar() {
                   name="intent"
                   value="apply"
                   disabled={isBusy}
-                  className={`flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-guindo-900 hover:bg-guindo-800 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco px-4 py-2 text-xs font-semibold shadow-xs transition-all duration-150 active:scale-[0.98] disabled:opacity-60 cursor-pointer ${
+                  className={`flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-guindo-900 hover:bg-guindo-800 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco px-4 py-2.5 sm:py-2 text-xs font-semibold shadow-xs transition-all duration-150 active:scale-[0.98] disabled:opacity-60 cursor-pointer ${
                     hasRangeChanges ? 'ring-2 ring-dorado-500/50' : ''
                   }`}
                 >

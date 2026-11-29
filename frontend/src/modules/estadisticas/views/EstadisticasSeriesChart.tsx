@@ -62,7 +62,7 @@ function SeriesTooltip({ active, payload, metricaActiva }: CustomTooltipProps) {
   ]
 
   return (
-    <div className="rounded-xl border border-gris-300 dark:border-dark-border bg-blanco/95 dark:bg-dark-surface/95 backdrop-blur-xs shadow-lg px-3.5 py-2.5 text-xs min-w-[185px]">
+    <div className="rounded-xl border border-gris-300 dark:border-dark-border bg-blanco/95 dark:bg-dark-surface/95 backdrop-blur-xs shadow-lg px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs min-w-[165px] max-w-[calc(100vw-2rem)]">
       <p className="font-bold text-gris-900 dark:text-dark-text border-b border-gris-300/80 dark:border-dark-border pb-1.5 mb-1.5">
         {point.fullLabel}
       </p>
@@ -72,10 +72,10 @@ function SeriesTooltip({ active, payload, metricaActiva }: CustomTooltipProps) {
           return (
             <div
               key={row.key}
-              className={`flex items-center justify-between gap-4 ${
+              className={`flex items-center justify-between gap-3 sm:gap-4 ${
                 isHighlight
                   ? 'font-bold text-guindo-900 dark:text-dorado-300'
-                  : 'text-gris-600 dark:text-dark-muted'
+                  : 'text-gris-700 dark:text-dark-muted'
               }`}
             >
               <span>{row.label}</span>
@@ -175,14 +175,14 @@ export function EstadisticasSeriesChart() {
   }, [chartData, state.metricaActiva])
 
   return (
-    <section className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm p-5 space-y-4 transition-colors duration-200">
+    <section className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm p-4 sm:p-5 space-y-4 transition-colors duration-200">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start gap-2.5">
           <div className="h-9 w-9 rounded-xl bg-guindo-100 dark:bg-guindo-900/50 text-guindo-900 dark:text-dorado-300 border border-guindo-900/15 dark:border-guindo-700/50 flex items-center justify-center shrink-0">
             <TrendingUp className="h-4.5 w-4.5" />
           </div>
-          <div>
-            <h2 className="text-base font-bold text-gris-900 dark:text-dark-text">
+          <div className="min-w-0">
+            <h2 className="text-sm sm:text-base font-bold text-gris-900 dark:text-dark-text">
               Evolución temporal · {metricaConfig.label}
             </h2>
             <p className="text-xs text-gris-500 dark:text-dark-muted">
@@ -201,7 +201,7 @@ export function EstadisticasSeriesChart() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
           {adaptiveConfig.availableModos.length > 1 ? (
             <div
               ref={modoGroupRef}
@@ -316,7 +316,7 @@ export function EstadisticasSeriesChart() {
       </div>
 
       {chartData.length === 0 ? (
-        <div className="h-[300px] flex flex-col items-center justify-center rounded-xl border border-dashed border-gris-300 dark:border-dark-border text-center px-4">
+        <div className="h-[240px] sm:h-[300px] flex flex-col items-center justify-center rounded-xl border border-dashed border-gris-300 dark:border-dark-border text-center px-4">
           <p className="text-sm font-semibold text-gris-700 dark:text-dark-text">
             Sin series temporales para el filtro seleccionado
           </p>
@@ -325,12 +325,12 @@ export function EstadisticasSeriesChart() {
           </p>
         </div>
       ) : (
-        <div className="h-[310px] w-full">
+        <div className="h-[245px] sm:h-[310px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             {chartStyle === 'area' ? (
               <AreaChart
                 data={chartData}
-                margin={{ top: 10, right: 16, left: 0, bottom: 4 }}
+                margin={{ top: 10, right: 8, left: -8, bottom: 4 }}
               >
                 <defs>
                   <linearGradient
@@ -359,16 +359,16 @@ export function EstadisticasSeriesChart() {
                 />
                 <XAxis
                   dataKey="label"
-                  tick={{ fill: colors.axisText, fontSize: 11 }}
+                  tick={{ fill: colors.axisText, fontSize: 10 }}
                   tickLine={false}
                   axisLine={{ stroke: colors.grid }}
-                  minTickGap={18}
+                  minTickGap={20}
                 />
                 <YAxis
-                  tick={{ fill: colors.axisText, fontSize: 11 }}
+                  tick={{ fill: colors.axisText, fontSize: 10 }}
                   tickLine={false}
                   axisLine={false}
-                  width={54}
+                  width={48}
                   tickFormatter={(val: number) => formatCompactEs(val)}
                 />
                 <Tooltip
@@ -394,7 +394,7 @@ export function EstadisticasSeriesChart() {
             ) : (
               <BarChart
                 data={chartData}
-                margin={{ top: 10, right: 16, left: 0, bottom: 4 }}
+                margin={{ top: 10, right: 8, left: -8, bottom: 4 }}
               >
                 <CartesianGrid
                   strokeDasharray="3 3"
@@ -403,16 +403,16 @@ export function EstadisticasSeriesChart() {
                 />
                 <XAxis
                   dataKey="label"
-                  tick={{ fill: colors.axisText, fontSize: 11 }}
+                  tick={{ fill: colors.axisText, fontSize: 10 }}
                   tickLine={false}
                   axisLine={{ stroke: colors.grid }}
-                  minTickGap={18}
+                  minTickGap={20}
                 />
                 <YAxis
-                  tick={{ fill: colors.axisText, fontSize: 11 }}
+                  tick={{ fill: colors.axisText, fontSize: 10 }}
                   tickLine={false}
                   axisLine={false}
-                  width={54}
+                  width={48}
                   tickFormatter={(val: number) => formatCompactEs(val)}
                 />
                 <Tooltip
@@ -434,8 +434,8 @@ export function EstadisticasSeriesChart() {
       )}
 
       {summaryStats && (
-        <div className="pt-3 border-t border-gris-300/80 dark:border-dark-border flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex flex-wrap items-center gap-4">
+        <div className="pt-3 border-t border-gris-300/80 dark:border-dark-border flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 sm:gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span className="text-gris-500 dark:text-dark-muted">
               Punto máximo:{' '}
               <strong className="text-gris-900 dark:text-dark-text tabular-nums">

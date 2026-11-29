@@ -25,11 +25,12 @@ type DashboardViewMode = 'general' | 'comparar' | 'buscar'
 const DASHBOARD_TABS: readonly {
   id: DashboardViewMode
   label: string
+  shortLabel: string
   icon: typeof BarChart3
 }[] = [
-  { id: 'general', label: 'Resumen general', icon: BarChart3 },
-  { id: 'comparar', label: 'Comparar periodos', icon: GitCompareArrows },
-  { id: 'buscar', label: 'Buscar ubicación / folio', icon: Search },
+  { id: 'general', label: 'Resumen general', shortLabel: 'Resumen', icon: BarChart3 },
+  { id: 'comparar', label: 'Comparar periodos', shortLabel: 'Comparar', icon: GitCompareArrows },
+  { id: 'buscar', label: 'Buscar ubicación / folio', shortLabel: 'Buscar', icon: Search },
 ] as const
 
 function EstadisticasDashboardContent() {
@@ -46,42 +47,42 @@ function EstadisticasDashboardContent() {
   const metricaConfig = getMetricaConfig(state.metricaActiva)
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       <section className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm overflow-hidden transition-colors duration-200">
         <div className="h-1.5 bg-gradient-to-r from-guindo-900 via-dorado-500 to-guindo-900 dark:from-guindo-700 dark:via-dorado-400/80 dark:to-guindo-700" />
 
-        <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="h-11 w-11 rounded-xl bg-guindo-100 dark:bg-guindo-900/50 text-guindo-900 dark:text-dorado-300 border border-guindo-900/15 dark:border-guindo-700/60 flex items-center justify-center shrink-0">
+        <div className="p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4">
+          <div className="flex items-start gap-3 sm:gap-3.5">
+            <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl bg-guindo-100 dark:bg-guindo-900/50 text-guindo-900 dark:text-dorado-300 border border-guindo-900/15 dark:border-guindo-700/60 flex items-center justify-center shrink-0">
               <BarChart3 className="h-5 w-5" />
             </div>
-            <div>
-              <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-dorado-700 dark:text-dorado-300">
+            <div className="min-w-0">
+              <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.14em] sm:tracking-[0.16em] text-dorado-700 dark:text-dorado-300">
                 Tablero de indicadores operativos
               </span>
-              <h1 className="text-2xl font-bold text-gris-900 dark:text-dark-text">
+              <h1 className="text-xl sm:text-2xl font-bold text-gris-900 dark:text-dark-text leading-tight">
                 Estadísticas Operativas
               </h1>
-              <p className="text-xs sm:text-sm text-gris-500 dark:text-dark-muted">
+              <p className="text-xs sm:text-sm text-gris-500 dark:text-dark-muted mt-0.5">
                 Consulta acumulados de limpieza urbana, compara periodos y busca actividades por ubicación, folio CIGA, oficio o cuadrilla.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 flex-wrap shrink-0">
-            {state.ultimaActualizacion && viewMode === 'general' && (
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-gris-500 dark:text-dark-muted mr-1 tabular-nums">
-                <Clock className="h-3.5 w-3.5 text-dorado-700 dark:text-dorado-300" />
-                <span>Actualizado {state.ultimaActualizacion}</span>
-              </span>
-            )}
+          {viewMode === 'general' && (
+            <div className="flex items-center justify-between sm:justify-end gap-2.5 flex-wrap shrink-0 pt-1 lg:pt-0">
+              {state.ultimaActualizacion && (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-gris-500 dark:text-dark-muted tabular-nums">
+                  <Clock className="h-3.5 w-3.5 text-dorado-700 dark:text-dorado-300" />
+                  <span>Actualizado {state.ultimaActualizacion}</span>
+                </span>
+              )}
 
-            {viewMode === 'general' && (
               <button
                 type="button"
                 disabled={state.isLoadingDashboard}
                 onClick={() => void refreshDashboard()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-guindo-900 hover:bg-guindo-800 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco px-4 py-2 text-xs font-semibold shadow-xs transition-all duration-150 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-guindo-900 hover:bg-guindo-800 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco px-3.5 sm:px-4 py-2 text-xs font-semibold shadow-xs transition-all duration-150 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${
@@ -90,16 +91,16 @@ function EstadisticasDashboardContent() {
                 />
                 <span>Actualizar</span>
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
-        <div className="px-5 sm:px-6 py-2.5 border-t border-gris-300/80 dark:border-dark-border bg-gris-100/75 dark:bg-dark-canvas/45 flex flex-wrap items-center justify-between gap-3">
+        <div className="px-3 sm:px-6 py-2.5 border-t border-gris-300/80 dark:border-dark-border bg-gris-100/75 dark:bg-dark-canvas/45 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 sm:gap-3">
           <div
             ref={viewTabsRef}
             role="tablist"
             aria-label="Secciones del módulo de estadísticas"
-            className="relative inline-flex flex-wrap rounded-xl bg-blanco dark:bg-dark-surface p-1 border border-gris-300 dark:border-dark-border shadow-xs gap-0.5"
+            className="relative flex w-full sm:inline-flex sm:w-auto rounded-xl bg-blanco dark:bg-dark-surface p-1 border border-gris-300 dark:border-dark-border shadow-xs gap-0.5"
           >
             {viewIndicator.visible && (
               <span
@@ -128,20 +129,21 @@ function EstadisticasDashboardContent() {
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => setViewMode(tab.id)}
-                  className={`relative z-10 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-200 cursor-pointer ${
+                  className={`relative z-10 flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3.5 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors duration-200 cursor-pointer whitespace-nowrap ${
                     isActive
                       ? 'text-blanco'
                       : 'text-gris-700 dark:text-dark-muted hover:text-guindo-900 dark:hover:text-dark-text'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{tab.label}</span>
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span className="sm:hidden">{tab.shortLabel}</span>
+                  <span className="hidden sm:inline">{tab.label}</span>
                 </button>
               )
             })}
           </div>
 
-          <span className="text-[11px] font-medium text-gris-500 dark:text-dark-muted">
+          <span className="hidden sm:inline text-[11px] font-medium text-gris-500 dark:text-dark-muted">
             {viewMode === 'general' &&
               'Totales acumulados, evolución temporal adaptable y desglose por categoría.'}
             {viewMode === 'comparar' &&
@@ -185,13 +187,16 @@ function EstadisticasDashboardContent() {
       )}
 
       {viewMode === 'general' && (
-        <div key="panel-general" className="animate-slu-panel-in space-y-5">
+        <div key="panel-general" className="animate-slu-panel-in space-y-4 sm:space-y-5">
           <EstadisticasFiltersBar />
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2 px-1">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-1">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-gris-500 dark:text-dark-muted">
-                Totales acumulados — haz clic en un indicador para enfocar las gráficas
+                <span className="sm:hidden">Toca un indicador para enfocar gráficas</span>
+                <span className="hidden sm:inline">
+                  Totales acumulados — haz clic en un indicador para enfocar las gráficas
+                </span>
               </span>
               <span className="text-[11px] font-semibold text-guindo-900 dark:text-dorado-300">
                 Métrica activa: {metricaConfig.label} ({metricaConfig.unit})
@@ -202,7 +207,7 @@ function EstadisticasDashboardContent() {
 
           <EstadisticasSeriesChart />
 
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5">
             <div className="xl:col-span-7">
               <EstadisticasCategoriaChart />
             </div>

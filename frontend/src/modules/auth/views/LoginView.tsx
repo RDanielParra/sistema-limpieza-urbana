@@ -26,7 +26,7 @@ export function LoginView() {
   } = useLoginController()
 
   return (
-    <div className="min-h-screen flex flex-col bg-blanco dark:bg-dark-canvas transition-colors duration-200">
+    <div className="min-h-dvh flex flex-col bg-blanco dark:bg-dark-canvas transition-colors duration-200">
       <div className="h-1.5 w-full bg-guindo-900 dark:bg-guindo-800" />
       <div className="h-0.5 w-full bg-dorado-500 dark:bg-dorado-500/60" />
 
@@ -70,8 +70,8 @@ export function LoginView() {
           </footer>
         </aside>
 
-        <main className="relative flex-1 bg-gradient-to-br from-guindo-900 via-guindo-900 to-guindo-950 dark:from-[#5d1530] dark:via-[#450e23] dark:to-[#270713] lg:border-l-2 border-dorado-500 dark:border-dorado-400/40 flex flex-col items-center justify-center p-6 sm:p-10 lg:p-16 overflow-hidden transition-colors duration-200">
-          <div className="absolute top-5 right-5 z-20">
+        <main className="relative flex-1 bg-gradient-to-br from-guindo-900 via-guindo-900 to-guindo-950 dark:from-[#5d1530] dark:via-[#450e23] dark:to-[#270713] lg:border-l-2 border-dorado-500 dark:border-dorado-400/40 flex flex-col items-center justify-center p-4 sm:p-10 lg:p-16 overflow-hidden transition-colors duration-200">
+          <div className="hidden lg:block absolute top-5 right-5 z-20">
             <ThemeToggleButton variant="on-dark" />
           </div>
 
@@ -84,15 +84,22 @@ export function LoginView() {
             className="pointer-events-none absolute -bottom-28 -left-28 h-80 w-80 rounded-full border border-dorado-400/15"
           />
 
-          <div className="relative z-10 w-full max-w-md space-y-6">
+          <div className="relative z-10 w-full max-w-md space-y-4 sm:space-y-6">
+            <div className="flex lg:hidden items-center justify-between gap-3 px-0.5">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-dorado-300 truncate">
+                Nuevo Laredo · 2024 – 2027
+              </span>
+              <ThemeToggleButton variant="on-dark" />
+            </div>
+
             <section className="bg-blanco dark:bg-dark-surface/95 dark:backdrop-blur-sm rounded-2xl shadow-2xl border border-dorado-500/30 dark:border-dorado-400/25 overflow-hidden transition-colors duration-200">
-              <div className="lg:hidden px-7 pt-7 pb-4 border-b border-gris-200 dark:border-dark-border flex flex-col items-center text-center gap-2">
+              <div className="lg:hidden px-5 pt-5 pb-4 border-b border-gris-200 dark:border-dark-border flex flex-col items-center text-center gap-1.5">
                 <img
                   src={logoHorizontal}
                   alt="Gobierno de Nuevo Laredo 2024 - 2027"
-                  className="h-12 w-auto object-contain select-none dark:brightness-0 dark:invert dark:opacity-95"
+                  className="h-10 sm:h-12 w-auto object-contain select-none dark:brightness-0 dark:invert dark:opacity-95"
                 />
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-dorado-700 dark:text-dorado-300">
+                <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-dorado-700 dark:text-dorado-300">
                   Secretaría de Servicios Públicos Primarios
                 </p>
                 <p className="text-xs font-semibold text-guindo-900 dark:text-dark-text">
@@ -100,15 +107,15 @@ export function LoginView() {
                 </p>
               </div>
 
-              <div className="p-7 sm:p-9 space-y-6">
-                <header className="space-y-1.5">
+              <div className="p-5 sm:p-9 space-y-5 sm:space-y-6">
+                <header className="space-y-1">
                   <span className="inline-block text-[11px] font-semibold uppercase tracking-[0.16em] text-dorado-700 dark:text-dorado-300">
                     Portal de acceso
                   </span>
-                  <h2 className="text-2xl font-bold text-gris-900 dark:text-dark-text tracking-tight">
+                  <h2 className="text-xl sm:text-2xl font-bold text-gris-900 dark:text-dark-text tracking-tight">
                     Iniciar sesión
                   </h2>
-                  <p className="text-sm text-gris-500 dark:text-dark-muted">
+                  <p className="text-xs sm:text-sm text-gris-500 dark:text-dark-muted">
                     Ingresa tu nombre de usuario y contraseña.
                   </p>
                 </header>
@@ -116,7 +123,7 @@ export function LoginView() {
                 {!formState.error && sessionNotice && (
                   <div
                     role="status"
-                    className="flex items-start gap-2.5 rounded-lg border border-dorado-500/45 dark:border-dorado-400/40 bg-dorado-100 dark:bg-dorado-700/20 px-3.5 py-3 text-sm text-gris-900 dark:text-dorado-300"
+                    className="flex items-start gap-2.5 rounded-lg border border-dorado-500/45 dark:border-dorado-400/40 bg-dorado-100 dark:bg-dorado-700/20 px-3.5 py-3 text-xs sm:text-sm text-gris-900 dark:text-dorado-300"
                   >
                     <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-dorado-700 dark:text-dorado-300" />
                     <span>{sessionNotice}</span>
@@ -126,18 +133,18 @@ export function LoginView() {
                 {formState.error && (
                   <div
                     role="alert"
-                    className="flex items-start gap-2.5 rounded-lg border border-guindo-700/30 dark:border-guindo-600/60 bg-guindo-50 dark:bg-guindo-950/70 px-3.5 py-3 text-sm text-guindo-900 dark:text-guindo-100"
+                    className="flex items-start gap-2.5 rounded-lg border border-guindo-700/30 dark:border-guindo-600/60 bg-guindo-50 dark:bg-guindo-950/70 px-3.5 py-3 text-xs sm:text-sm text-guindo-900 dark:text-guindo-100"
                   >
                     <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-guindo-900 dark:text-dorado-300" />
                     <span>{formState.error}</span>
                   </div>
                 )}
 
-                <form action={formAction} className="space-y-5" noValidate>
+                <form action={formAction} className="space-y-4 sm:space-y-5" noValidate>
                   <div className="space-y-1.5">
                     <label
                       htmlFor="username"
-                      className="block text-sm font-medium text-gris-800 dark:text-dark-text/90"
+                      className="block text-xs sm:text-sm font-medium text-gris-800 dark:text-dark-text/90"
                     >
                       Nombre de usuario
                     </label>
@@ -149,11 +156,13 @@ export function LoginView() {
                         name="username"
                         type="text"
                         autoComplete="username"
+                        autoCapitalize="none"
+                        autoCorrect="off"
                         defaultValue={formState.lastUsername}
                         disabled={isPending}
                         placeholder="Ingresa tu nombre de usuario"
                         aria-invalid={formState.fieldError === 'username'}
-                        className={`w-full rounded-lg border bg-blanco dark:bg-dark-canvas pl-10 pr-3.5 py-2.5 text-sm text-gris-900 dark:text-dark-text placeholder:text-gris-500/70 dark:placeholder:text-dark-muted/60 transition-colors focus:outline-none focus:ring-2 focus:ring-dorado-500/40 focus:border-guindo-900 dark:focus:border-dorado-400 disabled:bg-gris-100 dark:disabled:bg-dark-elevated disabled:cursor-not-allowed ${
+                        className={`w-full rounded-lg border bg-blanco dark:bg-dark-canvas pl-10 pr-3.5 py-3 sm:py-2.5 text-base sm:text-sm text-gris-900 dark:text-dark-text placeholder:text-gris-500/70 dark:placeholder:text-dark-muted/60 transition-colors focus:outline-none focus:ring-2 focus:ring-dorado-500/40 focus:border-guindo-900 dark:focus:border-dorado-400 disabled:bg-gris-100 dark:disabled:bg-dark-elevated disabled:cursor-not-allowed ${
                           formState.fieldError === 'username'
                             ? 'border-guindo-800 dark:border-guindo-600'
                             : 'border-gris-300 dark:border-dark-border'
@@ -165,7 +174,7 @@ export function LoginView() {
                   <div className="space-y-1.5">
                     <label
                       htmlFor="password"
-                      className="block text-sm font-medium text-gris-800 dark:text-dark-text/90"
+                      className="block text-xs sm:text-sm font-medium text-gris-800 dark:text-dark-text/90"
                     >
                       Contraseña
                     </label>
@@ -180,7 +189,7 @@ export function LoginView() {
                         disabled={isPending}
                         placeholder="Ingresa tu contraseña"
                         aria-invalid={formState.fieldError === 'password'}
-                        className={`w-full rounded-lg border bg-blanco dark:bg-dark-canvas pl-10 pr-11 py-2.5 text-sm text-gris-900 dark:text-dark-text placeholder:text-gris-500/70 dark:placeholder:text-dark-muted/60 transition-colors focus:outline-none focus:ring-2 focus:ring-dorado-500/40 focus:border-guindo-900 dark:focus:border-dorado-400 disabled:bg-gris-100 dark:disabled:bg-dark-elevated disabled:cursor-not-allowed ${
+                        className={`w-full rounded-lg border bg-blanco dark:bg-dark-canvas pl-10 pr-12 py-3 sm:py-2.5 text-base sm:text-sm text-gris-900 dark:text-dark-text placeholder:text-gris-500/70 dark:placeholder:text-dark-muted/60 transition-colors focus:outline-none focus:ring-2 focus:ring-dorado-500/40 focus:border-guindo-900 dark:focus:border-dorado-400 disabled:bg-gris-100 dark:disabled:bg-dark-elevated disabled:cursor-not-allowed ${
                           formState.fieldError === 'password'
                             ? 'border-guindo-800 dark:border-guindo-600'
                             : 'border-gris-300 dark:border-dark-border'
@@ -195,7 +204,7 @@ export function LoginView() {
                             ? 'Ocultar contraseña'
                             : 'Mostrar contraseña'
                         }
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-gris-500 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text hover:bg-gris-100 dark:hover:bg-dark-elevated transition-colors cursor-pointer"
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 h-9 w-9 flex items-center justify-center rounded-md text-gris-500 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text hover:bg-gris-100 dark:hover:bg-dark-elevated transition-colors cursor-pointer"
                       >
                         {showPassword ? (
                           <EyeOff className="h-4 w-4" />
@@ -209,7 +218,7 @@ export function LoginView() {
                   <button
                     type="submit"
                     disabled={isPending}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-guindo-900 hover:bg-guindo-800 active:bg-guindo-950 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco font-semibold text-sm py-2.5 px-4 shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 dark:focus:ring-offset-dark-surface focus:ring-dorado-500 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-guindo-900 hover:bg-guindo-800 active:bg-guindo-950 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco font-semibold text-sm py-3 sm:py-2.5 px-4 shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 dark:focus:ring-offset-dark-surface focus:ring-dorado-500 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
                   >
                     {isPending ? (
                       <>
@@ -237,7 +246,7 @@ export function LoginView() {
               </div>
             </section>
 
-            <p className="text-center text-xs text-blanco/80">
+            <p className="text-center text-xs text-blanco/80 pb-2">
               Acceso exclusivo para personal autorizado.
             </p>
           </div>
