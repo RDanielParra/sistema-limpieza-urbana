@@ -27,14 +27,17 @@ public sealed class AuthController : ControllerBase
     public async Task<ActionResult<LoginResponse>> Login([FromBody] LoginRequest request)
     {
         const string sql = """
-            SELECT id, nombre_completo, correo, password_hash, rol, activo, creado_en
+            SELECT id, nombre_completo, nombre_usuario, correo, password_hash, rol, activo, creado_en
             FROM usuarios
-            WHERE LOWER(correo) = LOWER(@Correo)
+            WHERE LOWER(nombre_usuario) = LOWER(@Username)
             LIMIT 1;
             """;
 
         using var conn = _db.CreateConnection();
-        var usuario = await conn.QueryFirstOrDefaultAsync<Usuario>(sql, new { Correo = request.Correo.Trim() });
+        var usuario = await conn.QueryFirstOrDefaultAsync<Usuario>(sql, new
+        {
+            Username = request.Username.Trim()
+        });
 
         if (usuario is null || !usuario.Activo)
         {
@@ -54,8 +57,8 @@ public sealed class AuthController : ControllerBase
             Usuario = new UsuarioDto
             {
                 Id = usuario.Id,
+                Username = usuario.NombreUsuario,
                 NombreCompleto = usuario.NombreCompleto,
-                Correo = usuario.Correo,
                 Rol = usuario.Rol,
                 Activo = usuario.Activo
             }
@@ -64,21 +67,29 @@ public sealed class AuthController : ControllerBase
 
     [HttpGet("me")]
     [Authorize]
-    public ActionResult<UsuarioDto> Me()
+    public async Task<ActionResult<UsuarioDto>> Me()
     {
         var idClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!int.TryParse(idClaim, out var userId))
         {
-            return Unauthorized();
+            return Unauthorized(new { mensaje = "Token inválido." });
         }
 
-        return Ok(new UsuarioDto
+        const string sql = """
+            SELECT id, nombre_usuario AS username, nombre_completo, rol, activo
+            FROM usuarios
+            WHERE id = @Id
+            LIMIT 1;
+            """;
+
+        using var conn = _db.CreateConnection();
+        var usuario = await conn.QueryFirstOrDefaultAsync<UsuarioDto>(sql, new { Id = userId });
+
+        if (usuario is null || !usuario.Activo)
         {
-            Id = userId,
-            NombreCompleto = User.FindFirstValue(ClaimTypes.Name) ?? string.Empty,
-            Correo = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty,
-            Rol = User.FindFirstValue(ClaimTypes.Role) ?? string.Empty,
-            Activo = true
-        });
+            return Unauthorized(new { mensaje = "La cuenta no existe o ha sido desactivada." });
+        }
+
+        return Ok(usuario);
     }
 }
