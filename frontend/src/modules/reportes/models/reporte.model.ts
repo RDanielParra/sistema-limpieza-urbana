@@ -157,6 +157,7 @@ export type ReportesCaptureAction =
   | { type: 'ADD_ROW'; payload: { hoja: string } }
   | { type: 'DELETE_ROW'; payload: { idTemporal: string } }
   | { type: 'SET_PERIOD'; payload: { mes: number | null; anio: number | null } }
+  | { type: 'SET_RECENT_LOADS'; payload: CargaMensualDto[] }
   | { type: 'CONFIRM_SUCCESS'; payload: ConfirmarReporteResponse }
   | { type: 'RESET_CAPTURE' }
 

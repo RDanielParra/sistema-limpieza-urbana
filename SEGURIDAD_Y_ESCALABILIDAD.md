@@ -22,7 +22,7 @@
 
 ### Prioridad CRÍTICA (Obligatorio antes de producción)
 
-- [ ] **1. Eliminar modo mock y contraseñas de prueba en Frontend**
+- [x] **1. Eliminar modo mock y contraseñas de prueba en Frontend**
   - *Dónde:* `frontend/src/modules/auth/services/auth.service.ts`, `frontend/src/modules/usuarios/services/usuarios.service.ts`
   - *Riesgo actual:* Las contraseñas de prueba (`dev123`, `coord123`, `cap123`) están en el código JS enviado al navegador y el login valida contra `localStorage`.
   - *Solución:* Conectar contra la API real y borrar `SEED_MOCK_USERS` y almacenamiento mock.
