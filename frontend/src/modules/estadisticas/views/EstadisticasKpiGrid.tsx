@@ -1,0 +1,133 @@
+import {
+  Box,
+  ClipboardList,
+  Layers,
+  Ruler,
+  Scale,
+} from 'lucide-react'
+import { useEstadisticasController } from '../hooks/useEstadisticasController'
+import {
+  formatNumberEs,
+  METRICAS_CONFIG,
+  type MetricaEstadistica,
+} from '../models/estadisticas.model'
+
+function renderMetricaIcon(metrica: MetricaEstadistica) {
+  switch (metrica) {
+    case 'kg':
+      return <Scale className="h-4.5 w-4.5" />
+    case 'm3':
+      return <Box className="h-4.5 w-4.5" />
+    case 'ml':
+      return <Ruler className="h-4.5 w-4.5" />
+    case 'm2':
+      return <Layers className="h-4.5 w-4.5" />
+    case 'totalRegistros':
+      return <ClipboardList className="h-4.5 w-4.5" />
+  }
+}
+
+export function EstadisticasKpiGrid() {
+  const { state, setMetricaActiva } = useEstadisticasController()
+  const totales = state.estadisticas?.totales
+
+  if (state.isLoadingDashboard && !totales) {
+    return (
+      <section
+        aria-label="Cargando indicadores principales"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5"
+      >
+        {METRICAS_CONFIG.map((item) => (
+          <div
+            key={item.key}
+            className="rounded-2xl bg-blanco dark:bg-dark-surface border border-gris-300 dark:border-dark-border shadow-xs p-4 animate-pulse space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <div className="h-3 w-24 rounded bg-gris-200 dark:bg-dark-elevated" />
+              <div className="h-8 w-8 rounded-lg bg-gris-200 dark:bg-dark-elevated" />
+            </div>
+            <div className="h-7 w-28 rounded bg-gris-200 dark:bg-dark-elevated" />
+            <div className="h-3 w-36 rounded bg-gris-100 dark:bg-dark-elevated/70" />
+          </div>
+        ))}
+      </section>
+    )
+  }
+
+  return (
+    <section
+      aria-label="Totales acumulados"
+      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5"
+    >
+      {METRICAS_CONFIG.map((metrica) => {
+        const isSelected = state.metricaActiva === metrica.key
+        const rawValue = totales ? totales[metrica.key] : 0
+        const toneladasLabel =
+          metrica.key === 'kg' && rawValue >= 1000
+            ? `${formatNumberEs(rawValue / 1000, 1)} t`
+            : null
+
+        return (
+          <button
+            key={metrica.key}
+            type="button"
+            onClick={() => setMetricaActiva(metrica.key)}
+            aria-pressed={isSelected}
+            className={`group text-left rounded-2xl border p-4 transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-dorado-500/40 ${
+              isSelected
+                ? 'bg-guindo-50/90 dark:bg-guindo-950/60 border-guindo-900/65 dark:border-dorado-400/70 shadow-sm ring-1 ring-guindo-900/15 dark:ring-transparent'
+                : 'bg-blanco dark:bg-dark-surface border-gris-300 dark:border-dark-border shadow-xs hover:border-dorado-600/80 dark:hover:border-dorado-400/45 hover:shadow-sm'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <span
+                  className={`block text-[11px] font-semibold uppercase tracking-wider truncate ${
+                    isSelected
+                      ? 'text-guindo-900 dark:text-dorado-300'
+                      : 'text-gris-500 dark:text-dark-muted'
+                  }`}
+                >
+                  {metrica.label}
+                </span>
+              </div>
+
+              <div
+                className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                  isSelected
+                    ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco'
+                    : 'bg-guindo-100/80 dark:bg-dark-elevated text-guindo-900 dark:text-dorado-300 group-hover:bg-guindo-100 dark:group-hover:bg-guindo-900/50'
+                }`}
+              >
+                {renderMetricaIcon(metrica.key)}
+              </div>
+            </div>
+
+            <div className="mt-2.5 flex items-baseline gap-1.5 flex-wrap">
+              <span className="text-2xl font-bold tabular-nums text-gris-900 dark:text-dark-text leading-none">
+                {formatNumberEs(rawValue, metrica.decimals)}
+              </span>
+              <span className="text-xs font-semibold text-dorado-700 dark:text-dorado-300">
+                {metrica.unit}
+              </span>
+              {toneladasLabel && (
+                <span className="ml-auto px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-dorado-100 dark:bg-dorado-500/15 text-dorado-700 dark:text-dorado-300 tabular-nums">
+                  {toneladasLabel}
+                </span>
+              )}
+            </div>
+
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <span className="text-[11px] text-gris-500 dark:text-dark-muted truncate">
+                {metrica.description}
+              </span>
+              {isSelected && (
+                <span className="h-1.5 w-1.5 rounded-full bg-guindo-900 dark:bg-dorado-400 shrink-0" />
+              )}
+            </div>
+          </button>
+        )
+      })}
+    </section>
+  )
+}
