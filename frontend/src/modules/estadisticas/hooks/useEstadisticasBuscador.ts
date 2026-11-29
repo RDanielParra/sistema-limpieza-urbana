@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type {
   EstadisticasBusquedaQuery,
   EstadisticasBusquedaResultado,
 } from '../models/estadisticas.model'
 import { estadisticasService } from '../services/estadisticas.service'
+
+const SEARCH_DEBOUNCE_MS = 300
 
 interface BuscadorState {
   query: EstadisticasBusquedaQuery
@@ -106,10 +108,41 @@ function buscadorReducer(
 
 export function useEstadisticasBuscador() {
   const [state, dispatch] = useReducer(buscadorReducer, INITIAL_STATE)
+  const [debouncedTexto, setDebouncedTexto] = useState(state.query.texto ?? '')
   const abortRef = useRef<AbortController | null>(null)
 
+  const rawTexto = state.query.texto ?? ''
+
   useEffect(() => {
-    const { fechaInicio, fechaFin } = state.query
+    const delay = rawTexto.trim() === '' ? 0 : SEARCH_DEBOUNCE_MS
+    const timer = window.setTimeout(() => {
+      setDebouncedTexto(rawTexto)
+    }, delay)
+
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [rawTexto])
+
+  const effectiveQuery = useMemo<EstadisticasBusquedaQuery>(
+    () => ({
+      texto: debouncedTexto,
+      categoriaIds: state.query.categoriaIds,
+      noCuadrilla: state.query.noCuadrilla,
+      fechaInicio: state.query.fechaInicio,
+      fechaFin: state.query.fechaFin,
+    }),
+    [
+      debouncedTexto,
+      state.query.categoriaIds,
+      state.query.noCuadrilla,
+      state.query.fechaInicio,
+      state.query.fechaFin,
+    ],
+  )
+
+  useEffect(() => {
+    const { fechaInicio, fechaFin } = effectiveQuery
     if (fechaInicio && fechaFin && fechaInicio > fechaFin) {
       dispatch({
         type: 'FETCH_ERROR',
@@ -127,7 +160,7 @@ export function useEstadisticasBuscador() {
     const offset = (state.paginaActual - 1) * state.tamanoPagina
 
     estadisticasService
-      .buscarRegistros(state.query, state.tamanoPagina, offset, {
+      .buscarRegistros(effectiveQuery, state.tamanoPagina, offset, {
         signal: controller.signal,
       })
       .then((res) => {
@@ -148,7 +181,7 @@ export function useEstadisticasBuscador() {
     return () => {
       controller.abort()
     }
-  }, [state.query, state.paginaActual, state.tamanoPagina])
+  }, [effectiveQuery, state.paginaActual, state.tamanoPagina])
 
   const updateQuery = useCallback((patch: Partial<EstadisticasBusquedaQuery>) => {
     dispatch({ type: 'UPDATE_QUERY', payload: patch })

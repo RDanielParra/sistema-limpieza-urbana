@@ -37,7 +37,8 @@ export type QuickFilterPreset =
   | '2025'
 
 export function useEstadisticasFilterForm() {
-  const { state, applyFilters, resetFilters } = useEstadisticasController()
+  const { state, applyFilters, resetFilters, toggleCategoryFilter } =
+    useEstadisticasController()
 
   const fechaInicioRef = useRef<HTMLButtonElement>(null)
   const fechaFinRef = useRef<HTMLButtonElement>(null)
@@ -230,19 +231,14 @@ export function useEstadisticasFilterForm() {
         ? draftValues.categoriaIds.filter((id) => id !== categoriaId)
         : [...draftValues.categoriaIds, categoriaId].sort((a, b) => a - b)
 
-      const nextDraft: EstadisticasFilterFormValues = {
-        ...draftValues,
+      setDraftValues((prev) => ({
+        ...prev,
         categoriaIds: nextIds,
-      }
-      setDraftValues(nextDraft)
+      }))
 
-      const query: EstadisticasFiltroQuery = {
-        ...state.filtros,
-        categoriaIds: nextIds.length > 0 ? nextIds : undefined,
-      }
-      await applyFilters(query)
+      await toggleCategoryFilter(categoriaId)
     },
-    [applyFilters, draftValues, state.filtros],
+    [draftValues.categoriaIds, toggleCategoryFilter],
   )
 
   const applyQuickPreset = useCallback(

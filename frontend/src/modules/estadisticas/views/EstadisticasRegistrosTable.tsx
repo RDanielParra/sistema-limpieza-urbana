@@ -8,7 +8,7 @@ import {
   TableProperties,
   X,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { useEstadisticasController } from '../hooks/useEstadisticasController'
 import {
   ACTIVIDADES_CATALOGO,
@@ -55,9 +55,10 @@ export function EstadisticasRegistrosTable() {
   } = useEstadisticasController()
 
   const [quickSearch, setQuickSearch] = useState('')
+  const deferredQuickSearch = useDeferredValue(quickSearch)
 
   const visibleRegistros = useMemo(() => {
-    const query = quickSearch.trim().toLowerCase()
+    const query = deferredQuickSearch.trim().toLowerCase()
     if (!query) return state.registros
     return state.registros.filter(
       (reg) =>
@@ -67,7 +68,7 @@ export function EstadisticasRegistrosTable() {
         reg.categoria.toLowerCase().includes(query) ||
         reg.actividades.some((a) => a.toLowerCase().includes(query)),
     )
-  }, [state.registros, quickSearch])
+  }, [state.registros, deferredQuickSearch])
 
   const startIndex =
     totalRegistrosFiltrados === 0
