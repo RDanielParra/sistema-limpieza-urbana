@@ -28,7 +28,7 @@ export function BackgroundUploadBanner() {
 
   return (
     <div className="bg-blanco dark:bg-dark-surface border-b border-gris-200 dark:border-dark-border transition-colors duration-200">
-      <div className="max-w-[1520px] mx-auto px-4 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+      <div className="max-w-[1520px] mx-auto px-3 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
         {state.phase === 'processing' && (
           <>
             <div className="flex items-center gap-2.5 min-w-0">

@@ -24,6 +24,19 @@ function renderModuleIcon(moduleKey: ModuleKey) {
   }
 }
 
+function getMobileModuleLabel(moduleKey: ModuleKey, fallback: string): string {
+  switch (moduleKey) {
+    case MODULE_KEYS.REPORTES:
+      return 'Reportes'
+    case MODULE_KEYS.ESTADISTICAS:
+      return 'Estadísticas'
+    case MODULE_KEYS.USUARIOS:
+      return 'Usuarios'
+    default:
+      return fallback
+  }
+}
+
 export function AppLayout() {
   const { state, allowedModules, logout } = useAuthController()
   const { resetCapture } = useReportesController()
@@ -58,17 +71,17 @@ export function AppLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-gris-100 dark:bg-dark-canvas flex flex-col transition-colors duration-200">
-      <header className="bg-blanco dark:bg-dark-surface border-b-2 border-dorado-500 dark:border-dorado-400/35 shadow-xs transition-colors duration-200">
+    <div className="min-h-dvh bg-gris-100 dark:bg-dark-canvas flex flex-col transition-colors duration-200">
+      <header className="sticky top-0 z-30 bg-blanco/95 dark:bg-dark-surface/95 backdrop-blur-md border-b-2 border-dorado-500 dark:border-dorado-400/35 shadow-xs transition-colors duration-200">
         <div className="h-1.5 w-full bg-guindo-900 dark:bg-guindo-700" />
 
-        <div className="max-w-[1520px] mx-auto px-4 sm:px-6">
-          <div className="min-h-18 py-2.5 flex items-center justify-between gap-6">
-            <div className="flex items-center gap-4 min-w-0">
+        <div className="max-w-[1520px] mx-auto px-3 sm:px-6">
+          <div className="min-h-14 sm:min-h-18 py-2 sm:py-2.5 flex items-center justify-between gap-2.5 sm:gap-6">
+            <div className="flex items-center gap-3 sm:gap-4 min-w-0">
               <img
                 src={logoHorizontal}
                 alt="Gobierno de Nuevo Laredo 2024 - 2027"
-                className="h-10 sm:h-11 w-auto object-contain shrink-0 select-none dark:brightness-0 dark:invert dark:opacity-95"
+                className="h-8 sm:h-11 w-auto object-contain shrink-0 select-none dark:brightness-0 dark:invert dark:opacity-95"
               />
               <div className="hidden md:block leading-tight truncate border-l-2 border-dorado-500/60 dark:border-dorado-400/40 pl-4">
                 <span className="block text-sm font-bold text-gris-900 dark:text-dark-text truncate">
@@ -122,7 +135,7 @@ export function AppLayout() {
               </div>
             </nav>
 
-            <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
               {state.usuario && (
                 <div className="hidden sm:flex flex-col items-end leading-tight mr-1">
                   <span className="text-xs font-semibold text-gris-900 dark:text-dark-text">
@@ -139,7 +152,8 @@ export function AppLayout() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated hover:bg-guindo-900 dark:hover:bg-guindo-700 hover:text-blanco hover:border-guindo-900 dark:hover:border-guindo-600 px-3 text-xs font-semibold text-gris-800 dark:text-dark-text transition-all duration-150 active:scale-[0.98] cursor-pointer"
+                aria-label="Cerrar sesión"
+                className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated hover:bg-guindo-900 dark:hover:bg-guindo-700 hover:text-blanco hover:border-guindo-900 dark:hover:border-guindo-600 px-2.5 sm:px-3 text-xs font-semibold text-gris-800 dark:text-dark-text transition-all duration-150 active:scale-[0.98] cursor-pointer"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span>Salir</span>
@@ -147,13 +161,24 @@ export function AppLayout() {
             </div>
           </div>
 
+          {state.usuario && (
+            <div className="sm:hidden pb-1.5 flex items-center justify-between gap-2 text-[11px] text-gris-500 dark:text-dark-muted">
+              <span className="truncate font-medium text-gris-800 dark:text-dark-text">
+                {state.usuario.nombreCompleto}
+              </span>
+              <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-guindo-100/90 dark:bg-guindo-900/45 text-guindo-900 dark:text-dorado-300 border border-guindo-900/15 dark:border-guindo-700/50">
+                {state.usuario.rol}
+              </span>
+            </div>
+          )}
+
           <nav
             aria-label="Navegación móvil"
-            className="lg:hidden pb-2.5 pt-1.5 border-t border-gris-200 dark:border-dark-border overflow-x-auto"
+            className="lg:hidden pb-2.5 pt-1.5 border-t border-gris-200 dark:border-dark-border"
           >
             <div
               ref={mobileNavRef}
-              className="relative inline-flex items-center gap-1 rounded-xl bg-gris-100/90 dark:bg-dark-canvas/65 border border-gris-300/80 dark:border-dark-border p-1"
+              className="relative flex w-full sm:inline-flex sm:w-auto items-center gap-1 rounded-xl bg-gris-100/90 dark:bg-dark-canvas/65 border border-gris-300/80 dark:border-dark-border p-1"
             >
               {mobileIndicator.visible && (
                 <span
@@ -178,14 +203,17 @@ export function AppLayout() {
                     key={moduleItem.key}
                     ref={registerMobileItem(moduleItem.key)}
                     to={moduleItem.path}
-                    className={`relative z-10 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-200 whitespace-nowrap ${
+                    className={`relative z-10 flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3.5 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors duration-200 whitespace-nowrap ${
                       isActive
                         ? 'text-blanco'
                         : 'text-gris-700 dark:text-dark-muted hover:text-guindo-900 dark:hover:text-dark-text'
                     }`}
                   >
                     {renderModuleIcon(moduleItem.key)}
-                    <span>{moduleItem.label}</span>
+                    <span className="sm:hidden">
+                      {getMobileModuleLabel(moduleItem.key, moduleItem.label)}
+                    </span>
+                    <span className="hidden sm:inline">{moduleItem.label}</span>
                   </NavLink>
                 )
               })}
@@ -196,7 +224,7 @@ export function AppLayout() {
 
       <BackgroundUploadBanner />
 
-      <main className="flex-1 max-w-[1520px] w-full mx-auto px-4 sm:px-6 py-6">
+      <main className="flex-1 max-w-[1520px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-8">
         <div key={location.pathname} className="animate-slu-panel-in">
           <Outlet />
         </div>
