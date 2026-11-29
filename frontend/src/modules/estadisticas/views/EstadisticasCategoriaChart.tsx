@@ -1,0 +1,226 @@
+import { PieChart as PieChartIcon } from 'lucide-react'
+import { useMemo } from 'react'
+import {
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+} from 'recharts'
+import { useThemeController } from '../../core/hooks/useThemeController'
+import { useEstadisticasController } from '../hooks/useEstadisticasController'
+import {
+  formatCompactEs,
+  formatMetricaValue,
+  formatNumberEs,
+  getMetricaConfig,
+  type EstadisticaCategoriaDto,
+  type MetricaEstadistica,
+} from '../models/estadisticas.model'
+import { getCategoryColor } from './chartTheme'
+
+interface CategoriaChartRow extends EstadisticaCategoriaDto {
+  valor: number
+  porcentaje: number
+  color: string
+}
+
+interface CategoriaTooltipProps {
+  active?: boolean
+  payload?: ReadonlyArray<{ payload: CategoriaChartRow }>
+  metricaActiva: MetricaEstadistica
+}
+
+function CategoriaTooltip({
+  active,
+  payload,
+  metricaActiva,
+}: CategoriaTooltipProps) {
+  if (!active || !payload || payload.length === 0) return null
+  const item = payload[0].payload
+
+  return (
+    <div className="rounded-xl border border-gris-300 dark:border-dark-border bg-blanco/95 dark:bg-dark-surface/95 backdrop-blur-xs shadow-lg px-3.5 py-2.5 text-xs min-w-[180px]">
+      <div className="flex items-center gap-2 font-bold text-gris-900 dark:text-dark-text border-b border-gris-300/80 dark:border-dark-border pb-1.5 mb-1.5">
+        <span
+          className="h-2.5 w-2.5 rounded-full shrink-0"
+          style={{ backgroundColor: item.color }}
+        />
+        <span>{item.categoria}</span>
+      </div>
+      <div className="space-y-1 text-gris-600 dark:text-dark-muted">
+        <div className="flex justify-between gap-4 font-bold text-guindo-900 dark:text-dorado-300">
+          <span>{getMetricaConfig(metricaActiva).shortLabel}</span>
+          <span className="tabular-nums">
+            {formatMetricaValue(item.valor, metricaActiva)}
+          </span>
+        </div>
+        <div className="flex justify-between gap-4">
+          <span>Participación</span>
+          <span className="tabular-nums font-semibold">
+            {formatNumberEs(item.porcentaje, 1)}%
+          </span>
+        </div>
+        <div className="flex justify-between gap-4">
+          <span>Actividades realizadas</span>
+          <span className="tabular-nums">
+            {formatNumberEs(item.totalRegistros, 0)}
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function EstadisticasCategoriaChart() {
+  const { isDark } = useThemeController()
+  const { state, toggleCategoryFilter } = useEstadisticasController()
+  const metricaConfig = getMetricaConfig(state.metricaActiva)
+
+  const { rows, totalMetrica } = useMemo(() => {
+    const source = state.estadisticas?.porCategoria ?? []
+    const total = source.reduce((acc, item) => acc + item[state.metricaActiva], 0)
+    const mapped: CategoriaChartRow[] = source
+      .map((item) => {
+        const valor = item[state.metricaActiva]
+        return {
+          ...item,
+          valor,
+          porcentaje: total > 0 ? (valor / total) * 100 : 0,
+          color: getCategoryColor(item.categoria, isDark),
+        }
+      })
+      .sort((a, b) => b.valor - a.valor)
+
+    return { rows: mapped, totalMetrica: total }
+  }, [state.estadisticas, state.metricaActiva, isDark])
+
+  const selectedIds = state.filtros.categoriaIds ?? []
+
+  return (
+    <section className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm p-5 flex flex-col gap-4 transition-colors duration-200">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start gap-2.5">
+          <div className="h-9 w-9 rounded-xl bg-dorado-100 dark:bg-dorado-500/15 text-dorado-700 dark:text-dorado-300 border border-dorado-500/35 dark:border-dorado-400/25 flex items-center justify-center shrink-0">
+            <PieChartIcon className="h-4.5 w-4.5" />
+          </div>
+          <div>
+            <h2 className="text-base font-bold text-gris-900 dark:text-dark-text">
+              Desglose por categoría
+            </h2>
+            <p className="text-xs text-gris-500 dark:text-dark-muted">
+              Distribución por origen de solicitud ({metricaConfig.unit}). Haz clic en una categoría para filtrar.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {rows.length === 0 ? (
+        <div className="flex-1 min-h-[260px] flex flex-col items-center justify-center rounded-xl border border-dashed border-gris-300 dark:border-dark-border text-center px-4">
+          <p className="text-sm font-semibold text-gris-700 dark:text-dark-text">
+            Sin datos por categoría
+          </p>
+          <p className="text-xs text-gris-500 dark:text-dark-muted mt-1">
+            No existen actividades realizadas coincidentes con los filtros aplicados.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center flex-1">
+          <div className="md:col-span-5 relative h-[230px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={rows}
+                  dataKey="valor"
+                  nameKey="categoria"
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={58}
+                  outerRadius={88}
+                  paddingAngle={3}
+                  stroke="none"
+                >
+                  {rows.map((entry) => (
+                    <Cell
+                      key={entry.categoriaId}
+                      fill={entry.color}
+                      className="cursor-pointer outline-none"
+                      onClick={() => void toggleCategoryFilter(entry.categoriaId)}
+                    />
+                  ))}
+                </Pie>
+                <Tooltip
+                  content={
+                    <CategoriaTooltip metricaActiva={state.metricaActiva} />
+                  }
+                />
+              </PieChart>
+            </ResponsiveContainer>
+
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-3">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-gris-500 dark:text-dark-muted">
+                Total
+              </span>
+              <span className="text-lg font-bold tabular-nums text-gris-900 dark:text-dark-text leading-tight">
+                {formatCompactEs(totalMetrica)}
+              </span>
+              <span className="text-[11px] font-semibold text-dorado-700 dark:text-dorado-300">
+                {metricaConfig.unit}
+              </span>
+            </div>
+          </div>
+
+          <div className="md:col-span-7 space-y-2.5">
+            {rows.map((item) => {
+              const isFiltered = selectedIds.includes(item.categoriaId)
+              return (
+                <button
+                  key={item.categoriaId}
+                  type="button"
+                  onClick={() => void toggleCategoryFilter(item.categoriaId)}
+                  className={`w-full text-left rounded-xl border p-3 transition-colors cursor-pointer ${
+                    isFiltered
+                      ? 'border-guindo-900/60 dark:border-dorado-400/70 bg-guindo-50/75 dark:bg-guindo-950/50 shadow-2xs'
+                      : 'border-gris-300 dark:border-dark-border bg-gris-100/60 dark:bg-dark-canvas/50 hover:border-dorado-600/70'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="inline-flex items-center gap-2 font-semibold text-gris-900 dark:text-dark-text">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: item.color }}
+                      />
+                      <span>{item.categoria}</span>
+                    </span>
+                    <span className="font-bold tabular-nums text-gris-900 dark:text-dark-text">
+                      {formatMetricaValue(item.valor, state.metricaActiva)}
+                    </span>
+                  </div>
+
+                  <div className="mt-2 h-1.5 w-full rounded-full bg-gris-200 dark:bg-dark-elevated overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        width: `${Math.max(item.porcentaje, 2)}%`,
+                        backgroundColor: item.color,
+                      }}
+                    />
+                  </div>
+
+                  <div className="mt-1.5 flex items-center justify-between text-[11px] text-gris-500 dark:text-dark-muted tabular-nums">
+                    <span>
+                      {formatNumberEs(item.totalRegistros, 0)} actividades realizadas
+                    </span>
+                    <span className="font-semibold text-gris-700 dark:text-dark-text/90">
+                      {formatNumberEs(item.porcentaje, 1)}%
+                    </span>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}

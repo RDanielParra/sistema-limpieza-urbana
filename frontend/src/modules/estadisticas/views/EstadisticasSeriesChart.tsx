@@ -1,0 +1,441 @@
+import { BarChart2, CalendarDays, TrendingUp } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import { useThemeController } from '../../core/hooks/useThemeController'
+import { useEstadisticasController } from '../hooks/useEstadisticasController'
+import {
+  agruparSeriesPorSemana,
+  formatCompactEs,
+  formatFechaCompleta,
+  formatFechaCorta,
+  formatMetricaValue,
+  formatNumberEs,
+  formatPeriodoLabel,
+  getAdaptiveSeriesConfig,
+  getMetricaConfig,
+  type MetricaEstadistica,
+} from '../models/estadisticas.model'
+import { getChartThemeColors } from './chartTheme'
+
+interface SeriesChartPoint {
+  label: string
+  fullLabel: string
+  totalRegistros: number
+  ml: number
+  m2: number
+  m3: number
+  kg: number
+}
+
+interface CustomTooltipProps {
+  active?: boolean
+  payload?: ReadonlyArray<{ payload: SeriesChartPoint }>
+  metricaActiva: MetricaEstadistica
+}
+
+function SeriesTooltip({ active, payload, metricaActiva }: CustomTooltipProps) {
+  if (!active || !payload || payload.length === 0) return null
+  const point = payload[0].payload
+
+  const rows: { key: MetricaEstadistica; label: string; value: string }[] = [
+    { key: 'kg', label: 'Peso', value: `${formatNumberEs(point.kg, 1)} kg` },
+    { key: 'm3', label: 'Volumen', value: `${formatNumberEs(point.m3, 1)} m³` },
+    { key: 'ml', label: 'Barrido', value: `${formatNumberEs(point.ml, 0)} ml` },
+    { key: 'm2', label: 'Superficie', value: `${formatNumberEs(point.m2, 0)} m²` },
+    {
+      key: 'totalRegistros',
+      label: 'Actividades realizadas',
+      value: `${formatNumberEs(point.totalRegistros, 0)}`,
+    },
+  ]
+
+  return (
+    <div className="rounded-xl border border-gris-300 dark:border-dark-border bg-blanco/95 dark:bg-dark-surface/95 backdrop-blur-xs shadow-lg px-3.5 py-2.5 text-xs min-w-[185px]">
+      <p className="font-bold text-gris-900 dark:text-dark-text border-b border-gris-300/80 dark:border-dark-border pb-1.5 mb-1.5">
+        {point.fullLabel}
+      </p>
+      <div className="space-y-1">
+        {rows.map((row) => {
+          const isHighlight = row.key === metricaActiva
+          return (
+            <div
+              key={row.key}
+              className={`flex items-center justify-between gap-4 ${
+                isHighlight
+                  ? 'font-bold text-guindo-900 dark:text-dorado-300'
+                  : 'text-gris-600 dark:text-dark-muted'
+              }`}
+            >
+              <span>{row.label}</span>
+              <span className="tabular-nums">{row.value}</span>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+export function EstadisticasSeriesChart() {
+  const { isDark } = useThemeController()
+  const { state, setModoSerie } = useEstadisticasController()
+  const [chartStyle, setChartStyle] = useState<'area' | 'bar'>('area')
+
+  const colors = getChartThemeColors(isDark)
+  const metricaConfig = getMetricaConfig(state.metricaActiva)
+
+  const adaptiveConfig = useMemo(
+    () => getAdaptiveSeriesConfig(state.filtros, state.estadisticas),
+    [state.filtros, state.estadisticas],
+  )
+
+  const activeModo = adaptiveConfig.availableModos.includes(state.modoSerie)
+    ? state.modoSerie
+    : adaptiveConfig.recommendedModo
+
+  const chartData = useMemo<SeriesChartPoint[]>(() => {
+    if (!state.estadisticas) return []
+
+    if (activeModo === 'mes') {
+      return state.estadisticas.seriesPorMes.map((item) => ({
+        label: formatPeriodoLabel(item.periodo),
+        fullLabel: `${formatPeriodoLabel(item.periodo)} (${item.periodo})`,
+        totalRegistros: item.totalRegistros,
+        ml: item.ml,
+        m2: item.m2,
+        m3: item.m3,
+        kg: item.kg,
+      }))
+    }
+
+    if (activeModo === 'semana') {
+      return agruparSeriesPorSemana(state.estadisticas.seriesPorFecha).map(
+        (item) => ({
+          label: item.label,
+          fullLabel: item.fullLabel,
+          totalRegistros: item.totalRegistros,
+          ml: item.ml,
+          m2: item.m2,
+          m3: item.m3,
+          kg: item.kg,
+        }),
+      )
+    }
+
+    return state.estadisticas.seriesPorFecha.map((item) => ({
+      label: formatFechaCorta(item.fecha),
+      fullLabel: formatFechaCompleta(item.fecha),
+      totalRegistros: item.totalRegistros,
+      ml: item.ml,
+      m2: item.m2,
+      m3: item.m3,
+      kg: item.kg,
+    }))
+  }, [state.estadisticas, activeModo])
+
+  const summaryStats = useMemo(() => {
+    if (chartData.length === 0) return null
+    let peak = chartData[0]
+    let sum = 0
+    for (const point of chartData) {
+      const val = point[state.metricaActiva]
+      sum += val
+      if (val > peak[state.metricaActiva]) {
+        peak = point
+      }
+    }
+    return {
+      peakLabel: peak.label,
+      peakValue: peak[state.metricaActiva],
+      average: sum / chartData.length,
+      count: chartData.length,
+    }
+  }, [chartData, state.metricaActiva])
+
+  return (
+    <section className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm p-5 space-y-4 transition-colors duration-200">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-start gap-2.5">
+          <div className="h-9 w-9 rounded-xl bg-guindo-100 dark:bg-guindo-900/50 text-guindo-900 dark:text-dorado-300 border border-guindo-900/15 dark:border-guindo-700/50 flex items-center justify-center shrink-0">
+            <TrendingUp className="h-4.5 w-4.5" />
+          </div>
+          <div>
+            <h2 className="text-base font-bold text-gris-900 dark:text-dark-text">
+              Evolución temporal · {metricaConfig.label}
+            </h2>
+            <p className="text-xs text-gris-500 dark:text-dark-muted">
+              Comportamiento acumulado en{' '}
+              <strong className="text-gris-700 dark:text-dark-text">
+                {metricaConfig.shortLabel.toLowerCase()}
+              </strong>{' '}
+              agrupado{' '}
+              {activeModo === 'mes'
+                ? 'mensualmente'
+                : activeModo === 'semana'
+                  ? 'por semana (Lun–Dom)'
+                  : 'por día operativo'}
+              .
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          {adaptiveConfig.availableModos.length > 1 ? (
+            <div
+              role="group"
+              aria-label="Agrupación temporal"
+              className="inline-flex rounded-lg bg-gris-100 dark:bg-dark-elevated p-0.5 border border-gris-300 dark:border-dark-border"
+            >
+              {adaptiveConfig.availableModos.includes('mes') && (
+                <button
+                  type="button"
+                  onClick={() => setModoSerie('mes')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                    activeModo === 'mes'
+                      ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
+                      : 'text-gris-700 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text'
+                  }`}
+                >
+                  <CalendarDays className="h-3.5 w-3.5" />
+                  <span>Por mes</span>
+                </button>
+              )}
+              {adaptiveConfig.availableModos.includes('semana') && (
+                <button
+                  type="button"
+                  onClick={() => setModoSerie('semana')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                    activeModo === 'semana'
+                      ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
+                      : 'text-gris-700 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text'
+                  }`}
+                >
+                  <span>Por semana</span>
+                </button>
+              )}
+              {adaptiveConfig.availableModos.includes('fecha') && (
+                <button
+                  type="button"
+                  onClick={() => setModoSerie('fecha')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                    activeModo === 'fecha'
+                      ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
+                      : 'text-gris-700 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text'
+                  }`}
+                >
+                  <span>Por día</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-gris-100 dark:bg-dark-elevated text-gris-700 dark:text-dark-muted border border-gris-300 dark:border-dark-border">
+              <CalendarDays className="h-3.5 w-3.5 text-dorado-700 dark:text-dorado-300" />
+              <span>Vista diaria</span>
+            </span>
+          )}
+
+          <div
+            role="group"
+            aria-label="Tipo de visualización"
+            className="inline-flex rounded-lg bg-gris-100 dark:bg-dark-elevated p-0.5 border border-gris-300 dark:border-dark-border"
+          >
+            <button
+              type="button"
+              onClick={() => setChartStyle('area')}
+              aria-label="Gráfica de área"
+              className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                chartStyle === 'area'
+                  ? 'bg-blanco dark:bg-dark-surface text-guindo-900 dark:text-dorado-300 shadow-xs border border-gris-300/80 dark:border-transparent'
+                  : 'text-gris-600 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text'
+              }`}
+            >
+              Área
+            </button>
+            <button
+              type="button"
+              onClick={() => setChartStyle('bar')}
+              aria-label="Gráfica de barras"
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                chartStyle === 'bar'
+                  ? 'bg-blanco dark:bg-dark-surface text-guindo-900 dark:text-dorado-300 shadow-xs border border-gris-300/80 dark:border-transparent'
+                  : 'text-gris-600 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text'
+              }`}
+            >
+              <BarChart2 className="h-3.5 w-3.5" />
+              <span>Barras</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {chartData.length === 0 ? (
+        <div className="h-[300px] flex flex-col items-center justify-center rounded-xl border border-dashed border-gris-300 dark:border-dark-border text-center px-4">
+          <p className="text-sm font-semibold text-gris-700 dark:text-dark-text">
+            Sin series temporales para el filtro seleccionado
+          </p>
+          <p className="text-xs text-gris-500 dark:text-dark-muted mt-1">
+            Ajusta el rango de fechas, mes o categorías para visualizar el comportamiento.
+          </p>
+        </div>
+      ) : (
+        <div className="h-[310px] w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            {chartStyle === 'area' ? (
+              <AreaChart
+                data={chartData}
+                margin={{ top: 10, right: 16, left: 0, bottom: 4 }}
+              >
+                <defs>
+                  <linearGradient
+                    id="estadisticasAreaFill"
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="1"
+                  >
+                    <stop
+                      offset="5%"
+                      stopColor={colors.primary}
+                      stopOpacity={isDark ? 0.45 : 0.32}
+                    />
+                    <stop
+                      offset="95%"
+                      stopColor={colors.primary}
+                      stopOpacity={0.02}
+                    />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke={colors.grid}
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="label"
+                  tick={{ fill: colors.axisText, fontSize: 11 }}
+                  tickLine={false}
+                  axisLine={{ stroke: colors.grid }}
+                  minTickGap={18}
+                />
+                <YAxis
+                  tick={{ fill: colors.axisText, fontSize: 11 }}
+                  tickLine={false}
+                  axisLine={false}
+                  width={54}
+                  tickFormatter={(val: number) => formatCompactEs(val)}
+                />
+                <Tooltip
+                  content={
+                    <SeriesTooltip metricaActiva={state.metricaActiva} />
+                  }
+                />
+                <Area
+                  type="monotone"
+                  dataKey={state.metricaActiva}
+                  stroke={colors.primary}
+                  strokeWidth={2.5}
+                  fillOpacity={1}
+                  fill="url(#estadisticasAreaFill)"
+                  activeDot={{
+                    r: 5,
+                    fill: colors.secondary,
+                    stroke: colors.primary,
+                    strokeWidth: 2,
+                  }}
+                />
+              </AreaChart>
+            ) : (
+              <BarChart
+                data={chartData}
+                margin={{ top: 10, right: 16, left: 0, bottom: 4 }}
+              >
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke={colors.grid}
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="label"
+                  tick={{ fill: colors.axisText, fontSize: 11 }}
+                  tickLine={false}
+                  axisLine={{ stroke: colors.grid }}
+                  minTickGap={18}
+                />
+                <YAxis
+                  tick={{ fill: colors.axisText, fontSize: 11 }}
+                  tickLine={false}
+                  axisLine={false}
+                  width={54}
+                  tickFormatter={(val: number) => formatCompactEs(val)}
+                />
+                <Tooltip
+                  cursor={{ fill: colors.cursorFill }}
+                  content={
+                    <SeriesTooltip metricaActiva={state.metricaActiva} />
+                  }
+                />
+                <Bar
+                  dataKey={state.metricaActiva}
+                  fill={colors.primary}
+                  radius={[6, 6, 0, 0]}
+                  maxBarSize={36}
+                />
+              </BarChart>
+            )}
+          </ResponsiveContainer>
+        </div>
+      )}
+
+      {summaryStats && (
+        <div className="pt-3 border-t border-gris-300/80 dark:border-dark-border flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="text-gris-500 dark:text-dark-muted">
+              Punto máximo:{' '}
+              <strong className="text-gris-900 dark:text-dark-text tabular-nums">
+                {summaryStats.peakLabel} (
+                {formatMetricaValue(summaryStats.peakValue, state.metricaActiva)}
+                )
+              </strong>
+            </span>
+            <span className="text-gris-500 dark:text-dark-muted">
+              Promedio por{' '}
+              {activeModo === 'mes'
+                ? 'mes'
+                : activeModo === 'semana'
+                  ? 'semana'
+                  : 'día'}
+              :{' '}
+              <strong className="text-gris-900 dark:text-dark-text tabular-nums">
+                {formatMetricaValue(summaryStats.average, state.metricaActiva)}
+              </strong>
+            </span>
+          </div>
+          <span className="text-[11px] font-medium text-dorado-700 dark:text-dorado-300 tabular-nums">
+            {summaryStats.count}{' '}
+            {activeModo === 'mes'
+              ? summaryStats.count === 1
+                ? 'mes analizado'
+                : 'meses analizados'
+              : activeModo === 'semana'
+                ? summaryStats.count === 1
+                  ? 'semana analizada'
+                  : 'semanas analizadas'
+                : summaryStats.count === 1
+                  ? 'jornada registrada'
+                  : 'jornadas registradas'}
+          </span>
+        </div>
+      )}
+    </section>
+  )
+}
