@@ -156,6 +156,7 @@ export interface EstadisticasFilterFormState {
 export interface EstadisticasState {
   filtros: EstadisticasFiltroQuery
   categorias: CategoriaCatalogoDto[]
+  disponibilidad: DisponibilidadTemporal
   estadisticas: EstadisticasResponse | null
   registros: RegistroOperativoConsultaDto[]
   metricaActiva: MetricaEstadistica
@@ -182,6 +183,7 @@ export type EstadisticasAction =
       payload: {
         estadisticas: EstadisticasResponse
         registros: RegistroOperativoConsultaDto[]
+        disponibilidad?: DisponibilidadTemporal
         updatedAt: string
       }
     }
@@ -471,6 +473,127 @@ export function calculatePercentDelta(
     return current === 0 ? 0 : null
   }
   return ((current - previous) / Math.abs(previous)) * 100
+}
+
+export interface MesDisponible {
+  anio: number
+  mes: number
+  periodo: string
+}
+
+export interface DisponibilidadTemporal {
+  isLoaded: boolean
+  fechas: readonly string[]
+  fechasSet: ReadonlySet<string>
+  semanas: readonly SerieSemanaDto[]
+  semanasKeysSet: ReadonlySet<string>
+  meses: readonly MesDisponible[]
+  mesesByAnio: ReadonlyMap<number, readonly number[]>
+  anios: readonly number[]
+  minFecha: string | null
+  maxFecha: string | null
+}
+
+export const EMPTY_DISPONIBILIDAD_TEMPORAL: DisponibilidadTemporal = {
+  isLoaded: false,
+  fechas: [],
+  fechasSet: new Set<string>(),
+  semanas: [],
+  semanasKeysSet: new Set<string>(),
+  meses: [],
+  mesesByAnio: new Map<number, readonly number[]>(),
+  anios: [],
+  minFecha: null,
+  maxFecha: null,
+}
+
+export function buildDisponibilidadTemporal(
+  estadisticas: EstadisticasResponse,
+): DisponibilidadTemporal {
+  const fechas = Array.from(
+    new Set(
+      estadisticas.seriesPorFecha
+        .filter((item) => item.totalRegistros > 0)
+        .map((item) => item.fecha),
+    ),
+  ).sort((a, b) => a.localeCompare(b))
+
+  const fechasSet = new Set<string>(fechas)
+
+  const semanas = agruparSeriesPorSemana(
+    estadisticas.seriesPorFecha.filter((item) => item.totalRegistros > 0),
+  ).sort((a, b) => b.fechaInicio.localeCompare(a.fechaInicio))
+
+  const semanasKeysSet = new Set<string>(semanas.map((s) => s.semanaKey))
+
+  const mesesMap = new Map<string, MesDisponible>()
+  for (const item of estadisticas.seriesPorMes) {
+    if (item.totalRegistros <= 0) continue
+    const periodo =
+      item.periodo || `${item.anio}-${String(item.mes).padStart(2, '0')}`
+    mesesMap.set(periodo, { anio: item.anio, mes: item.mes, periodo })
+  }
+
+  if (mesesMap.size === 0 && fechas.length > 0) {
+    for (const fecha of fechas) {
+      const [anioStr, mesStr] = fecha.split('-')
+      const anio = Number(anioStr)
+      const mes = Number(mesStr)
+      if (!Number.isInteger(anio) || !Number.isInteger(mes)) continue
+      const periodo = `${anioStr}-${mesStr}`
+      if (!mesesMap.has(periodo)) {
+        mesesMap.set(periodo, { anio, mes, periodo })
+      }
+    }
+  }
+
+  const meses = Array.from(mesesMap.values()).sort((a, b) =>
+    b.periodo.localeCompare(a.periodo),
+  )
+
+  const mesesByAnioRaw = new Map<number, number[]>()
+  for (const item of meses) {
+    const list = mesesByAnioRaw.get(item.anio) ?? []
+    if (!list.includes(item.mes)) {
+      list.push(item.mes)
+    }
+    mesesByAnioRaw.set(item.anio, list)
+  }
+
+  const mesesByAnio = new Map<number, readonly number[]>()
+  for (const [anio, list] of mesesByAnioRaw.entries()) {
+    mesesByAnio.set(
+      anio,
+      list.sort((a, b) => a - b),
+    )
+  }
+
+  const anios = Array.from(mesesByAnio.keys()).sort((a, b) => b - a)
+
+  return {
+    isLoaded: true,
+    fechas,
+    fechasSet,
+    semanas,
+    semanasKeysSet,
+    meses,
+    mesesByAnio,
+    anios,
+    minFecha: fechas[0] ?? null,
+    maxFecha: fechas[fechas.length - 1] ?? null,
+  }
+}
+
+export function formatMesesRangeForAnio(
+  mesesDelAnio: readonly number[],
+  anio: number,
+): string {
+  if (mesesDelAnio.length === 0) return `Sin registros en ${anio}`
+  const sorted = [...mesesDelAnio].sort((a, b) => a - b)
+  if (sorted.length === 1) {
+    return `${formatMesNombre(sorted[0])} ${anio}`
+  }
+  return `${formatMesNombre(sorted[0])} a ${formatMesNombre(sorted[sorted.length - 1])} ${anio} (${sorted.length} meses)`
 }
 
 export interface AdaptiveSeriesConfig {

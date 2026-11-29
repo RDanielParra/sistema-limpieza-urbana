@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react'
 import {
+  buildDisponibilidadTemporal,
   countActiveFilters,
   type EstadisticasFiltroQuery,
   type MetricaEstadistica,
@@ -86,11 +87,17 @@ export function EstadisticasProvider({ children }: EstadisticasProviderProps) {
 
         if (controller.signal.aborted) return
 
+        const disponibilidad =
+          countActiveFilters(filtros) === 0
+            ? buildDisponibilidadTemporal(estadisticas)
+            : undefined
+
         dispatch({
           type: 'FETCH_DASHBOARD_SUCCESS',
           payload: {
             estadisticas,
             registros,
+            disponibilidad,
             updatedAt: formatCurrentTimeLabel(),
           },
         })
@@ -276,6 +283,7 @@ export function EstadisticasProvider({ children }: EstadisticasProviderProps) {
   const value = useMemo<EstadisticasContextValue>(
     () => ({
       state,
+      disponibilidad: state.disponibilidad,
       totalRegistrosFiltrados,
       totalPaginas,
       activeFiltersCount,

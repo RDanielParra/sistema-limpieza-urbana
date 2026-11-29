@@ -10,11 +10,13 @@ import {
   Tag,
   X,
 } from 'lucide-react'
+import { useMemo } from 'react'
+import { useSlidingIndicator } from '../../core/hooks/useSlidingIndicator'
 import { useEstadisticasController } from '../hooks/useEstadisticasController'
 import { useEstadisticasFilterForm } from '../hooks/useEstadisticasFilterForm'
 import {
-  ANIOS_DISPONIBLES,
   formatFechaCompleta,
+  formatMesesRangeForAnio,
   formatMesNombre,
   MESES_CATALOGO,
   type FiltroTemporalModo,
@@ -27,13 +29,22 @@ const TEMPORAL_TABS: readonly {
   hint: string
 }[] = [
   { id: 'mes', label: 'Por mes', hint: 'Elige un mes en un clic' },
-  { id: 'rango', label: 'Por rango de fechas', hint: 'Usa el calendario interactivo' },
+  {
+    id: 'rango',
+    label: 'Por rango de fechas',
+    hint: 'Usa el calendario interactivo',
+  },
   { id: 'anio', label: 'Por año', hint: 'Consulta un año completo' },
 ] as const
 
 export function EstadisticasFiltersBar() {
-  const { state, activeFiltersCount, toggleCategoryFilter, resetFilters } =
-    useEstadisticasController()
+  const {
+    state,
+    disponibilidad,
+    activeFiltersCount,
+    toggleCategoryFilter,
+    resetFilters,
+  } = useEstadisticasController()
   const {
     draftValues,
     temporalMode,
@@ -42,6 +53,7 @@ export function EstadisticasFiltersBar() {
     isPending,
     fechaInicioRef,
     fechaFinRef,
+    quickPresets,
     changeTemporalMode,
     updateField,
     selectMonthImmediate,
@@ -50,6 +62,12 @@ export function EstadisticasFiltersBar() {
     applyQuickPreset,
     clearTemporalFilter,
   } = useEstadisticasFilterForm()
+
+  const {
+    containerRef: temporalTabsRef,
+    registerItem: registerTemporalTab,
+    metrics: temporalIndicator,
+  } = useSlidingIndicator<FiltroTemporalModo>(temporalMode)
 
   const isBusy = isPending || state.isLoadingDashboard
 
@@ -79,23 +97,31 @@ export function EstadisticasFiltersBar() {
   const selectedAnioNum = draftValues.anio ? Number(draftValues.anio) : undefined
   const selectedMesNum = draftValues.mes ? Number(draftValues.mes) : undefined
 
-  const isPresetAll = activeFiltersCount === 0
-  const isPresetOct =
-    state.filtros.anio === 2026 &&
-    state.filtros.mes === 10 &&
-    !state.filtros.fechaInicio &&
-    !state.filtros.fechaFin
-  const isPresetLastWeek =
-    state.filtros.fechaInicio === '2026-10-19' &&
-    state.filtros.fechaFin === '2026-10-25'
-  const isPresetQ3 =
-    state.filtros.fechaInicio === '2026-07-01' &&
-    state.filtros.fechaFin === '2026-09-30'
-  const isPreset2026 =
-    state.filtros.anio === 2026 &&
-    state.filtros.mes === undefined &&
-    !state.filtros.fechaInicio &&
-    !state.filtros.fechaFin
+  const visibleMonths = useMemo(() => {
+    if (!disponibilidad.isLoaded) return []
+    if (selectedAnioNum !== undefined) {
+      const monthsSet = new Set(
+        disponibilidad.mesesByAnio.get(selectedAnioNum) ?? [],
+      )
+      return MESES_CATALOGO.filter((m) => monthsSet.has(m.value))
+    }
+    const allMonthsSet = new Set(disponibilidad.meses.map((item) => item.mes))
+    return MESES_CATALOGO.filter((m) => allMonthsSet.has(m.value))
+  }, [disponibilidad, selectedAnioNum])
+
+  const historicYearsSpan = useMemo(() => {
+    if (disponibilidad.anios.length === 0) return 'Sin datos cargados'
+    if (disponibilidad.anios.length === 1) {
+      const onlyYear = disponibilidad.anios[0]
+      return formatMesesRangeForAnio(
+        disponibilidad.mesesByAnio.get(onlyYear) ?? [],
+        onlyYear,
+      )
+    }
+    const minY = disponibilidad.anios[disponibilidad.anios.length - 1]
+    const maxY = disponibilidad.anios[0]
+    return `Acumulado histórico completo (${minY} – ${maxY})`
+  }, [disponibilidad])
 
   const hasRangeChanges =
     draftValues.fechaInicio !== (state.filtros.fechaInicio ?? '') ||
@@ -125,28 +151,46 @@ export function EstadisticasFiltersBar() {
               )}
             </h2>
             <p className="text-[11px] text-gris-500 dark:text-dark-muted">
-              Elige cómo consultar las fechas: selecciona un mes directo, un rango en el calendario o un año completo.
+              Solo se muestran días, semanas, meses y años que cuentan con registros cargados.
             </p>
           </div>
         </div>
 
         <div
+          ref={temporalTabsRef}
           role="tablist"
           aria-label="Modo de búsqueda temporal"
-          className="inline-flex rounded-xl bg-gris-100 dark:bg-dark-elevated p-1 border border-gris-300 dark:border-dark-border self-start lg:self-auto"
+          className="relative inline-flex rounded-xl bg-gris-100 dark:bg-dark-elevated p-1 border border-gris-300 dark:border-dark-border self-start lg:self-auto"
         >
+          {temporalIndicator.visible && (
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute top-0 left-0 rounded-lg bg-guindo-900 dark:bg-guindo-700 shadow-xs ${
+                temporalIndicator.animated
+                  ? 'transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                  : ''
+              }`}
+              style={{
+                width: `${temporalIndicator.width}px`,
+                height: `${temporalIndicator.height}px`,
+                transform: `translate3d(${temporalIndicator.left}px, ${temporalIndicator.top}px, 0)`,
+              }}
+            />
+          )}
+
           {TEMPORAL_TABS.map((tab) => {
             const isActive = temporalMode === tab.id
             return (
               <button
                 key={tab.id}
+                ref={registerTemporalTab(tab.id)}
                 type="button"
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => changeTemporalMode(tab.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-200 cursor-pointer whitespace-nowrap ${
                   isActive
-                    ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
+                    ? 'text-blanco'
                     : 'text-gris-700 dark:text-dark-muted hover:text-guindo-900 dark:hover:text-dark-text'
                 }`}
               >
@@ -164,23 +208,15 @@ export function EstadisticasFiltersBar() {
         <span className="text-[11px] font-semibold text-gris-500 dark:text-dark-muted mr-1">
           Accesos rápidos:
         </span>
-        {(
-          [
-            { id: 'all', label: 'Todo el histórico', active: isPresetAll },
-            { id: 'last_week_oct', label: 'Última semana (19–25 Oct)', active: isPresetLastWeek },
-            { id: 'oct_2026', label: 'Octubre 2026', active: isPresetOct },
-            { id: 'q3_2026', label: 'Jul–Sep 2026', active: isPresetQ3 },
-            { id: '2026', label: 'Todo 2026', active: isPreset2026 },
-          ] as const
-        ).map((preset) => (
+        {quickPresets.map((preset) => (
           <button
             key={preset.id}
             type="button"
             disabled={isBusy}
-            onClick={() => void applyQuickPreset(preset.id)}
-            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-60 border ${
-              preset.active
-                ? 'bg-dorado-100 dark:bg-dorado-500/20 text-dorado-700 dark:text-dorado-300 border-dorado-600/70 dark:border-dorado-500/60'
+            onClick={() => void applyQuickPreset(preset)}
+            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-60 border ${
+              preset.isActive
+                ? 'bg-dorado-100 dark:bg-dorado-500/20 text-dorado-700 dark:text-dorado-300 border-dorado-600/70 dark:border-dorado-500/60 shadow-2xs'
                 : 'bg-blanco dark:bg-dark-elevated text-gris-700 dark:text-dark-muted hover:text-guindo-900 dark:hover:text-dark-text border-gris-300 dark:border-dark-border hover:border-dorado-600/70'
             }`}
           >
@@ -201,90 +237,136 @@ export function EstadisticasFiltersBar() {
 
       <form action={formAction} className="space-y-4" noValidate>
         <input type="hidden" name="temporalMode" value={temporalMode} />
-        {draftValues.mes && <input type="hidden" name="mes" value={draftValues.mes} />}
-        {draftValues.anio && <input type="hidden" name="anio" value={draftValues.anio} />}
+        {draftValues.mes && (
+          <input type="hidden" name="mes" value={draftValues.mes} />
+        )}
+        {draftValues.anio && (
+          <input type="hidden" name="anio" value={draftValues.anio} />
+        )}
         {draftValues.categoriaIds.map((id) => (
-          <input key={`cat-hidden-${id}`} type="hidden" name="categoriaIds" value={id} />
+          <input
+            key={`cat-hidden-${id}`}
+            type="hidden"
+            name="categoriaIds"
+            value={id}
+          />
         ))}
 
         {temporalMode === 'mes' && (
-          <div className="rounded-xl border border-gris-300 dark:border-dark-border bg-gris-100/70 dark:bg-dark-canvas/45 p-3.5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-xs font-semibold text-gris-700 dark:text-dark-muted mr-1">
-                  Año:
-                </span>
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => void selectYearImmediate(undefined, true)}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    selectedAnioNum === undefined
-                      ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
-                      : 'bg-blanco dark:bg-dark-surface text-gris-700 dark:text-dark-muted border border-gris-300 dark:border-dark-border hover:border-dorado-600'
-                  }`}
-                >
-                  Todos
-                </button>
-                {ANIOS_DISPONIBLES.map((anio) => (
-                  <button
-                    key={anio}
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => void selectYearImmediate(anio, true)}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
-                      selectedAnioNum === anio
-                        ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
-                        : 'bg-blanco dark:bg-dark-surface text-gris-700 dark:text-dark-muted border border-gris-300 dark:border-dark-border hover:border-dorado-600'
-                    }`}
-                  >
-                    {anio}
-                  </button>
-                ))}
+          <div
+            key="mode-mes"
+            className="animate-slu-panel-in rounded-xl border border-gris-300 dark:border-dark-border bg-gris-100/70 dark:bg-dark-canvas/45 p-3.5 space-y-3"
+          >
+            {!disponibilidad.isLoaded ? (
+              <div className="py-3 text-xs text-gris-500 dark:text-dark-muted flex items-center gap-2">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-guindo-900 dark:text-dorado-300" />
+                <span>Consultando meses con registros...</span>
               </div>
-
-              <button
-                type="button"
-                disabled={isBusy || selectedMesNum === undefined}
-                onClick={() => void selectMonthImmediate(undefined, selectedAnioNum)}
-                className="text-[11px] font-semibold text-guindo-900 dark:text-dorado-300 hover:underline disabled:opacity-45 cursor-pointer"
-              >
-                Ver todos los meses{selectedAnioNum ? ` de ${selectedAnioNum}` : ''}
-              </button>
-            </div>
-
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-12 gap-1.5">
-              {MESES_CATALOGO.map((m) => {
-                const isSelected = selectedMesNum === m.value
-                return (
-                  <button
-                    key={m.value}
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() =>
-                      void selectMonthImmediate(
-                        isSelected ? undefined : m.value,
-                        selectedAnioNum,
+            ) : disponibilidad.meses.length === 0 ? (
+              <p className="py-2 text-xs text-gris-500 dark:text-dark-muted">
+                Aún no hay meses con información registrada.
+              </p>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-xs font-semibold text-gris-700 dark:text-dark-muted mr-1">
+                      Año:
+                    </span>
+                    {disponibilidad.anios.length > 1 && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void selectYearImmediate(undefined, true)}
+                        className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all duration-150 cursor-pointer ${
+                          selectedAnioNum === undefined
+                            ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
+                            : 'bg-blanco dark:bg-dark-surface text-gris-700 dark:text-dark-muted border border-gris-300 dark:border-dark-border hover:border-dorado-600'
+                        }`}
+                      >
+                        Todos
+                      </button>
+                    )}
+                    {disponibilidad.anios.map((anio) => {
+                      const isOnlyYear = disponibilidad.anios.length === 1
+                      const isSelected =
+                        selectedAnioNum === anio ||
+                        (isOnlyYear && selectedAnioNum === undefined)
+                      return (
+                        <button
+                          key={anio}
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            void selectYearImmediate(
+                              isOnlyYear ? anio : anio,
+                              true,
+                            )
+                          }
+                          className={`px-3 py-1 rounded-lg text-xs font-semibold tabular-nums transition-all duration-150 cursor-pointer ${
+                            isSelected
+                              ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
+                              : 'bg-blanco dark:bg-dark-surface text-gris-700 dark:text-dark-muted border border-gris-300 dark:border-dark-border hover:border-dorado-600'
+                          }`}
+                        >
+                          {anio}
+                        </button>
                       )
-                    }
-                    title={m.label}
-                    aria-pressed={isSelected}
-                    className={`py-2 px-2 rounded-xl text-xs font-semibold transition-all cursor-pointer disabled:opacity-60 ${
-                      isSelected
-                        ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs ring-2 ring-dorado-500/40'
-                        : 'bg-blanco dark:bg-dark-surface text-gris-800 dark:text-dark-text border border-gris-300 dark:border-dark-border hover:border-dorado-600 hover:text-guindo-900 dark:hover:text-dorado-300'
-                    }`}
-                  >
-                    {m.short}
-                  </button>
-                )
-              })}
-            </div>
+                    })}
+                  </div>
+
+                  {visibleMonths.length > 1 && (
+                    <button
+                      type="button"
+                      disabled={isBusy || selectedMesNum === undefined}
+                      onClick={() =>
+                        void selectMonthImmediate(undefined, selectedAnioNum)
+                      }
+                      className="text-[11px] font-semibold text-guindo-900 dark:text-dorado-300 hover:underline disabled:opacity-45 cursor-pointer"
+                    >
+                      Ver todos los meses
+                      {selectedAnioNum ? ` de ${selectedAnioNum}` : ''}
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {visibleMonths.map((m) => {
+                    const isSelected = selectedMesNum === m.value
+                    return (
+                      <button
+                        key={m.value}
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          void selectMonthImmediate(
+                            isSelected ? undefined : m.value,
+                            selectedAnioNum,
+                          )
+                        }
+                        title={m.label}
+                        aria-pressed={isSelected}
+                        className={`min-w-[88px] py-2 px-3.5 rounded-xl text-xs font-semibold transition-all duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-60 ${
+                          isSelected
+                            ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs ring-2 ring-dorado-500/40'
+                            : 'bg-blanco dark:bg-dark-surface text-gris-800 dark:text-dark-text border border-gris-300 dark:border-dark-border hover:border-dorado-600 hover:text-guindo-900 dark:hover:text-dorado-300'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </>
+            )}
           </div>
         )}
 
         {temporalMode === 'rango' && (
-          <div className="rounded-xl border border-gris-300 dark:border-dark-border bg-gris-100/70 dark:bg-dark-canvas/45 p-3.5">
+          <div
+            key="mode-rango"
+            className="animate-slu-panel-in rounded-xl border border-gris-300 dark:border-dark-border bg-gris-100/70 dark:bg-dark-canvas/45 p-3.5"
+          >
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 items-end">
               <div className="lg:col-span-4">
                 <EstadisticasDatePicker
@@ -299,7 +381,10 @@ export function EstadisticasFiltersBar() {
                   buttonRef={fechaInicioRef}
                   rangeStart={draftValues.fechaInicio}
                   rangeEnd={draftValues.fechaFin}
-                  defaultViewDate={draftValues.fechaFin || '2026-10-01'}
+                  disponibilidad={disponibilidad}
+                  defaultViewDate={
+                    draftValues.fechaFin || disponibilidad.minFecha || undefined
+                  }
                 />
               </div>
 
@@ -316,7 +401,12 @@ export function EstadisticasFiltersBar() {
                   buttonRef={fechaFinRef}
                   rangeStart={draftValues.fechaInicio}
                   rangeEnd={draftValues.fechaFin}
-                  defaultViewDate={draftValues.fechaInicio || '2026-10-31'}
+                  disponibilidad={disponibilidad}
+                  defaultViewDate={
+                    draftValues.fechaInicio ||
+                    disponibilidad.maxFecha ||
+                    undefined
+                  }
                   align="left"
                 />
               </div>
@@ -327,7 +417,7 @@ export function EstadisticasFiltersBar() {
                   name="intent"
                   value="apply"
                   disabled={isBusy}
-                  className={`flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-guindo-900 hover:bg-guindo-800 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco px-4 py-2 text-xs font-semibold shadow-xs transition-colors disabled:opacity-60 cursor-pointer ${
+                  className={`flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-guindo-900 hover:bg-guindo-800 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco px-4 py-2 text-xs font-semibold shadow-xs transition-all duration-150 active:scale-[0.98] disabled:opacity-60 cursor-pointer ${
                     hasRangeChanges ? 'ring-2 ring-dorado-500/50' : ''
                   }`}
                 >
@@ -349,63 +439,84 @@ export function EstadisticasFiltersBar() {
         )}
 
         {temporalMode === 'anio' && (
-          <div className="rounded-xl border border-gris-300 dark:border-dark-border bg-gris-100/70 dark:bg-dark-canvas/45 p-3.5">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => void selectYearImmediate(undefined, false)}
-                className={`rounded-xl border p-3 text-left transition-all cursor-pointer ${
-                  selectedAnioNum === undefined && !state.filtros.fechaInicio && !state.filtros.fechaFin
-                    ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco border-guindo-900 dark:border-guindo-600 shadow-xs'
-                    : 'bg-blanco dark:bg-dark-surface text-gris-800 dark:text-dark-text border-gris-300 dark:border-dark-border hover:border-dorado-600'
-                }`}
-              >
-                <span className="block text-sm font-bold">Todos los años</span>
-                <span
-                  className={`block text-[11px] mt-0.5 ${
-                    selectedAnioNum === undefined && !state.filtros.fechaInicio && !state.filtros.fechaFin
-                      ? 'text-guindo-100'
-                      : 'text-gris-500 dark:text-dark-muted'
-                  }`}
-                >
-                  Acumulado histórico completo (2025 – 2026)
-                </span>
-              </button>
-
-              {ANIOS_DISPONIBLES.map((anio) => {
-                const isSelected =
-                  selectedAnioNum === anio && selectedMesNum === undefined
-                return (
+          <div
+            key="mode-anio"
+            className="animate-slu-panel-in rounded-xl border border-gris-300 dark:border-dark-border bg-gris-100/70 dark:bg-dark-canvas/45 p-3.5"
+          >
+            {disponibilidad.anios.length === 0 ? (
+              <p className="py-2 text-xs text-gris-500 dark:text-dark-muted">
+                Aún no hay años con información registrada.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {disponibilidad.anios.length > 1 && (
                   <button
-                    key={anio}
                     type="button"
                     disabled={isBusy}
-                    onClick={() => void selectYearImmediate(anio, false)}
-                    className={`rounded-xl border p-3 text-left transition-all cursor-pointer ${
-                      isSelected
+                    onClick={() => void selectYearImmediate(undefined, false)}
+                    className={`rounded-xl border p-3 text-left transition-all duration-150 active:scale-[0.99] cursor-pointer ${
+                      selectedAnioNum === undefined &&
+                      !state.filtros.fechaInicio &&
+                      !state.filtros.fechaFin
                         ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco border-guindo-900 dark:border-guindo-600 shadow-xs'
                         : 'bg-blanco dark:bg-dark-surface text-gris-800 dark:text-dark-text border-gris-300 dark:border-dark-border hover:border-dorado-600'
                     }`}
                   >
-                    <span className="block text-sm font-bold tabular-nums">
-                      Año {anio}
+                    <span className="block text-sm font-bold">
+                      Todos los años
                     </span>
                     <span
                       className={`block text-[11px] mt-0.5 ${
-                        isSelected
+                        selectedAnioNum === undefined &&
+                        !state.filtros.fechaInicio &&
+                        !state.filtros.fechaFin
                           ? 'text-guindo-100'
                           : 'text-gris-500 dark:text-dark-muted'
                       }`}
                     >
-                      {anio === 2026
-                        ? 'Enero a Octubre 2026'
-                        : 'Julio a Diciembre 2025'}
+                      {historicYearsSpan}
                     </span>
                   </button>
-                )
-              })}
-            </div>
+                )}
+
+                {disponibilidad.anios.map((anio) => {
+                  const isSelected =
+                    (selectedAnioNum === anio && selectedMesNum === undefined) ||
+                    (disponibilidad.anios.length === 1 &&
+                      selectedAnioNum === undefined &&
+                      selectedMesNum === undefined &&
+                      !state.filtros.fechaInicio &&
+                      !state.filtros.fechaFin)
+                  const monthsOfYear = disponibilidad.mesesByAnio.get(anio) ?? []
+                  return (
+                    <button
+                      key={anio}
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void selectYearImmediate(anio, false)}
+                      className={`rounded-xl border p-3 text-left transition-all duration-150 active:scale-[0.99] cursor-pointer ${
+                        isSelected
+                          ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco border-guindo-900 dark:border-guindo-600 shadow-xs'
+                          : 'bg-blanco dark:bg-dark-surface text-gris-800 dark:text-dark-text border-gris-300 dark:border-dark-border hover:border-dorado-600'
+                      }`}
+                    >
+                      <span className="block text-sm font-bold tabular-nums">
+                        Año {anio}
+                      </span>
+                      <span
+                        className={`block text-[11px] mt-0.5 ${
+                          isSelected
+                            ? 'text-guindo-100'
+                            : 'text-gris-500 dark:text-dark-muted'
+                        }`}
+                      >
+                        {formatMesesRangeForAnio(monthsOfYear, anio)}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -426,7 +537,7 @@ export function EstadisticasFiltersBar() {
                   onClick={() => void toggleCategoryImmediate(categoria.id)}
                   title={categoria.descripcion ?? categoria.nombre}
                   aria-pressed={selected}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer disabled:opacity-60 ${
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all duration-150 active:scale-[0.97] cursor-pointer disabled:opacity-60 ${
                     selected
                       ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco border-guindo-900 dark:border-guindo-600 shadow-xs'
                       : 'bg-blanco dark:bg-dark-elevated text-gris-800 dark:text-dark-muted border-gris-300 dark:border-dark-border hover:border-dorado-600 hover:text-guindo-900 dark:hover:text-dark-text'

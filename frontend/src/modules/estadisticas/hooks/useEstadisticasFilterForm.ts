@@ -1,5 +1,7 @@
-import { useActionState, useCallback, useRef, useState } from 'react'
+import { useActionState, useCallback, useMemo, useRef, useState } from 'react'
 import {
+  formatMesNombre,
+  formatWeekRangeLabel,
   inferFiltroTemporalModo,
   type EstadisticasFilterFormState,
   type EstadisticasFilterFormValues,
@@ -28,17 +30,23 @@ function filtrosToFormValues(
   }
 }
 
-export type QuickFilterPreset =
-  | 'all'
-  | 'last_week_oct'
-  | 'oct_2026'
-  | 'q3_2026'
-  | '2026'
-  | '2025'
+export interface DynamicQuickPreset {
+  id: string
+  label: string
+  mode: FiltroTemporalModo
+  query: EstadisticasFiltroQuery
+  isActive: boolean
+}
 
 export function useEstadisticasFilterForm() {
-  const { state, applyFilters, resetFilters, toggleCategoryFilter } =
-    useEstadisticasController()
+  const {
+    state,
+    disponibilidad,
+    activeFiltersCount,
+    applyFilters,
+    resetFilters,
+    toggleCategoryFilter,
+  } = useEstadisticasController()
 
   const fechaInicioRef = useRef<HTMLButtonElement>(null)
   const fechaFinRef = useRef<HTMLButtonElement>(null)
@@ -82,7 +90,9 @@ export function useEstadisticasFilterForm() {
       }
     }
 
-    const mode = String(formData.get('temporalMode') ?? temporalMode) as FiltroTemporalModo
+    const mode = String(
+      formData.get('temporalMode') ?? temporalMode,
+    ) as FiltroTemporalModo
     const fechaInicio =
       mode === 'rango' ? String(formData.get('fechaInicio') ?? '').trim() : ''
     const fechaFin =
@@ -182,14 +192,17 @@ export function useEstadisticasFilterForm() {
 
   const selectMonthImmediate = useCallback(
     async (mesValue: number | undefined, anioValue?: number | undefined) => {
-      const resolvedAnio =
+      let resolvedAnio =
         anioValue !== undefined
           ? anioValue
           : draftValues.anio
             ? Number(draftValues.anio)
-            : mesValue !== undefined
-              ? 2026
-              : undefined
+            : undefined
+
+      if (mesValue !== undefined && resolvedAnio === undefined) {
+        const match = disponibilidad.meses.find((item) => item.mes === mesValue)
+        resolvedAnio = match?.anio ?? disponibilidad.anios[0]
+      }
 
       const query: EstadisticasFiltroQuery = {
         anio: resolvedAnio,
@@ -203,13 +216,27 @@ export function useEstadisticasFilterForm() {
       setDraftValues(filtrosToFormValues(query))
       await applyFilters(query)
     },
-    [applyFilters, draftValues.anio, draftValues.categoriaIds],
+    [
+      applyFilters,
+      disponibilidad.anios,
+      disponibilidad.meses,
+      draftValues.anio,
+      draftValues.categoriaIds,
+    ],
   )
 
   const selectYearImmediate = useCallback(
     async (anioValue: number | undefined, keepMonth = false) => {
-      const mesValue =
+      let mesValue =
         keepMonth && draftValues.mes ? Number(draftValues.mes) : undefined
+
+      if (anioValue !== undefined && mesValue !== undefined) {
+        const validMonths = disponibilidad.mesesByAnio.get(anioValue) ?? []
+        if (validMonths.length > 0 && !validMonths.includes(mesValue)) {
+          mesValue = undefined
+        }
+      }
+
       const query: EstadisticasFiltroQuery = {
         anio: anioValue,
         mes: mesValue,
@@ -221,7 +248,12 @@ export function useEstadisticasFilterForm() {
       setDraftValues(filtrosToFormValues(query))
       await applyFilters(query)
     },
-    [applyFilters, draftValues.mes, draftValues.categoriaIds],
+    [
+      applyFilters,
+      disponibilidad.mesesByAnio,
+      draftValues.categoriaIds,
+      draftValues.mes,
+    ],
   )
 
   const toggleCategoryImmediate = useCallback(
@@ -241,45 +273,110 @@ export function useEstadisticasFilterForm() {
     [draftValues.categoriaIds, toggleCategoryFilter],
   )
 
+  const quickPresets = useMemo<DynamicQuickPreset[]>(() => {
+    const f = state.filtros
+    const presets: DynamicQuickPreset[] = [
+      {
+        id: 'all',
+        label: 'Todo el histórico',
+        mode: 'mes',
+        query: {},
+        isActive: activeFiltersCount === 0,
+      },
+    ]
+
+    if (!disponibilidad.isLoaded) return presets
+
+    const latestWeek = disponibilidad.semanas[0]
+    if (latestWeek) {
+      presets.push({
+        id: `week-${latestWeek.semanaKey}`,
+        label: `Última semana (${formatWeekRangeLabel(latestWeek.fechaInicio, latestWeek.fechaFin)})`,
+        mode: 'rango',
+        query: {
+          fechaInicio: latestWeek.fechaInicio,
+          fechaFin: latestWeek.fechaFin,
+        },
+        isActive:
+          f.fechaInicio === latestWeek.fechaInicio &&
+          f.fechaFin === latestWeek.fechaFin,
+      })
+    }
+
+    const latestMonth = disponibilidad.meses[0]
+    if (latestMonth) {
+      presets.push({
+        id: `month-${latestMonth.periodo}`,
+        label: `${formatMesNombre(latestMonth.mes)} ${latestMonth.anio}`,
+        mode: 'mes',
+        query: {
+          anio: latestMonth.anio,
+          mes: latestMonth.mes,
+        },
+        isActive:
+          f.anio === latestMonth.anio &&
+          f.mes === latestMonth.mes &&
+          !f.fechaInicio &&
+          !f.fechaFin,
+      })
+    }
+
+    if (disponibilidad.meses.length >= 3) {
+      const oldestOfThree = disponibilidad.meses[2]
+      const newestOfThree = disponibilidad.meses[0]
+      const startIso = `${oldestOfThree.anio}-${String(oldestOfThree.mes).padStart(2, '0')}-01`
+      const endDay = new Date(newestOfThree.anio, newestOfThree.mes, 0).getDate()
+      const endIso = `${newestOfThree.anio}-${String(newestOfThree.mes).padStart(2, '0')}-${String(endDay).padStart(2, '0')}`
+      presets.push({
+        id: `last3-${oldestOfThree.periodo}-${newestOfThree.periodo}`,
+        label: 'Últimos 3 meses',
+        mode: 'rango',
+        query: {
+          fechaInicio: startIso,
+          fechaFin: endIso,
+        },
+        isActive: f.fechaInicio === startIso && f.fechaFin === endIso,
+      })
+    }
+
+    const latestYear = disponibilidad.anios[0]
+    const monthsInLatestYear =
+      latestYear !== undefined
+        ? (disponibilidad.mesesByAnio.get(latestYear) ?? [])
+        : []
+    if (latestYear !== undefined && monthsInLatestYear.length >= 2) {
+      presets.push({
+        id: `year-${latestYear}`,
+        label: `Todo ${latestYear}`,
+        mode: 'anio',
+        query: { anio: latestYear },
+        isActive:
+          f.anio === latestYear &&
+          f.mes === undefined &&
+          !f.fechaInicio &&
+          !f.fechaFin,
+      })
+    }
+
+    return presets
+  }, [activeFiltersCount, disponibilidad, state.filtros])
+
   const applyQuickPreset = useCallback(
-    async (preset: QuickFilterPreset) => {
+    async (preset: DynamicQuickPreset) => {
       const categorias =
         draftValues.categoriaIds.length > 0
           ? draftValues.categoriaIds
           : undefined
 
-      let query: EstadisticasFiltroQuery = { categoriaIds: categorias }
-      let nextMode: FiltroTemporalModo = 'mes'
+      const query: EstadisticasFiltroQuery =
+        preset.id === 'all'
+          ? {}
+          : {
+              ...preset.query,
+              categoriaIds: categorias,
+            }
 
-      if (preset === 'all') {
-        query = {}
-        nextMode = 'mes'
-      } else if (preset === '2026') {
-        query = { anio: 2026, categoriaIds: categorias }
-        nextMode = 'anio'
-      } else if (preset === '2025') {
-        query = { anio: 2025, categoriaIds: categorias }
-        nextMode = 'anio'
-      } else if (preset === 'q3_2026') {
-        query = {
-          fechaInicio: '2026-07-01',
-          fechaFin: '2026-09-30',
-          categoriaIds: categorias,
-        }
-        nextMode = 'rango'
-      } else if (preset === 'oct_2026') {
-        query = { anio: 2026, mes: 10, categoriaIds: categorias }
-        nextMode = 'mes'
-      } else if (preset === 'last_week_oct') {
-        query = {
-          fechaInicio: '2026-10-19',
-          fechaFin: '2026-10-25',
-          categoriaIds: categorias,
-        }
-        nextMode = 'rango'
-      }
-
-      setTemporalMode(nextMode)
+      setTemporalMode(preset.mode)
       setDraftValues(filtrosToFormValues(query))
       await applyFilters(query)
     },
@@ -302,6 +399,7 @@ export function useEstadisticasFilterForm() {
     isPending,
     fechaInicioRef,
     fechaFinRef,
+    quickPresets,
     changeTemporalMode,
     updateField,
     selectMonthImmediate,

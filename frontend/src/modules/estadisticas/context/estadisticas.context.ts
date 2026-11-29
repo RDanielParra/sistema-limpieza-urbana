@@ -1,5 +1,6 @@
 import { createContext, type RefObject } from 'react'
 import type {
+  DisponibilidadTemporal,
   EstadisticasFiltroQuery,
   EstadisticasState,
   MetricaEstadistica,
@@ -8,6 +9,7 @@ import type {
 
 export interface EstadisticasContextValue {
   state: EstadisticasState
+  disponibilidad: DisponibilidadTemporal
   totalRegistrosFiltrados: number
   totalPaginas: number
   activeFiltersCount: number
