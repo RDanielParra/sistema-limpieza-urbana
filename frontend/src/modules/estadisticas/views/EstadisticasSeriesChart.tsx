@@ -240,7 +240,13 @@ export function EstadisticasSeriesChart() {
           ) : (
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-gris-100 dark:bg-dark-elevated text-gris-700 dark:text-dark-muted border border-gris-300 dark:border-dark-border">
               <CalendarDays className="h-3.5 w-3.5 text-dorado-700 dark:text-dorado-300" />
-              <span>Vista diaria</span>
+              <span>
+                {activeModo === 'mes'
+                  ? 'Vista mensual'
+                  : activeModo === 'semana'
+                    ? 'Vista semanal'
+                    : 'Vista diaria'}
+              </span>
             </span>
           )}
 

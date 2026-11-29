@@ -33,6 +33,8 @@ function formatCurrentTimeLabel(): string {
   })
 }
 
+const CATEGORY_TOGGLE_DEBOUNCE_MS = 180
+
 export function EstadisticasProvider({ children }: EstadisticasProviderProps) {
   const [state, dispatch] = useReducer(
     estadisticasReducer,
@@ -41,7 +43,15 @@ export function EstadisticasProvider({ children }: EstadisticasProviderProps) {
 
   const dashboardAbortRef = useRef<AbortController | null>(null)
   const registrosAbortRef = useRef<AbortController | null>(null)
+  const filterDebounceRef = useRef<number | null>(null)
   const tableSectionRef = useRef<HTMLElement | null>(null)
+
+  const clearFilterDebounce = useCallback(() => {
+    if (filterDebounceRef.current !== null) {
+      window.clearTimeout(filterDebounceRef.current)
+      filterDebounceRef.current = null
+    }
+  }, [])
 
   const latestFiltrosRef = useRef<EstadisticasFiltroQuery>(state.filtros)
   const latestPageSizeRef = useRef<number>(state.tamanoPagina)
@@ -122,26 +132,29 @@ export function EstadisticasProvider({ children }: EstadisticasProviderProps) {
     void loadDashboardData({}, INITIAL_ESTADISTICAS_STATE.tamanoPagina)
 
     return () => {
+      clearFilterDebounce()
       categoriasController.abort()
       dashboardAbortRef.current?.abort()
       registrosAbortRef.current?.abort()
     }
-  }, [loadDashboardData])
+  }, [clearFilterDebounce, loadDashboardData])
 
   const applyFilters = useCallback(
     async (filtros: EstadisticasFiltroQuery) => {
+      clearFilterDebounce()
       latestFiltrosRef.current = filtros
       dispatch({ type: 'APPLY_FILTERS', payload: filtros })
       await loadDashboardData(filtros, latestPageSizeRef.current)
     },
-    [loadDashboardData],
+    [clearFilterDebounce, loadDashboardData],
   )
 
   const resetFilters = useCallback(async () => {
+    clearFilterDebounce()
     latestFiltrosRef.current = {}
     dispatch({ type: 'RESET_FILTERS' })
     await loadDashboardData({}, latestPageSizeRef.current)
-  }, [loadDashboardData])
+  }, [clearFilterDebounce, loadDashboardData])
 
   const toggleCategoryFilter = useCallback(
     async (categoriaId: number) => {
@@ -156,14 +169,22 @@ export function EstadisticasProvider({ children }: EstadisticasProviderProps) {
         categoriaIds: nextIds.length > 0 ? nextIds : undefined,
       }
 
-      await applyFilters(nextFiltros)
+      clearFilterDebounce()
+      latestFiltrosRef.current = nextFiltros
+      dispatch({ type: 'APPLY_FILTERS', payload: nextFiltros })
+
+      filterDebounceRef.current = window.setTimeout(() => {
+        filterDebounceRef.current = null
+        void loadDashboardData(nextFiltros, latestPageSizeRef.current)
+      }, CATEGORY_TOGGLE_DEBOUNCE_MS)
     },
-    [applyFilters],
+    [clearFilterDebounce, loadDashboardData],
   )
 
   const refreshDashboard = useCallback(async () => {
+    clearFilterDebounce()
     await loadDashboardData(latestFiltrosRef.current, latestPageSizeRef.current)
-  }, [loadDashboardData])
+  }, [clearFilterDebounce, loadDashboardData])
 
   const scrollToRegistros = useCallback(() => {
     tableSectionRef.current?.scrollIntoView({

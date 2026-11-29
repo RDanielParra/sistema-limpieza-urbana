@@ -510,18 +510,23 @@ export function getAdaptiveSeriesConfig(
 
   const canShowMes = seriesMes.length >= 2 && spanDays > 35
   const canShowSemana = uniqueWeeks >= 2 && spanDays > 10
+  const canShowFecha =
+    (spanDays <= 120 && seriesFecha.length <= 90) ||
+    (!canShowMes && !canShowSemana)
 
   const availableModos: SerieTemporalModo[] = []
   if (canShowMes) availableModos.push('mes')
   if (canShowSemana) availableModos.push('semana')
-  availableModos.push('fecha')
+  if (canShowFecha) availableModos.push('fecha')
 
   const recommendedModo: SerieTemporalModo =
-    spanDays > 105 && canShowMes
+    spanDays > 90 && canShowMes
       ? 'mes'
       : spanDays > 35 && canShowSemana
         ? 'semana'
-        : 'fecha'
+        : canShowFecha
+          ? 'fecha'
+          : (availableModos[0] ?? 'mes')
 
   return {
     recommendedModo,
