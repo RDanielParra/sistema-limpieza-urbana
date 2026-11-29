@@ -80,13 +80,19 @@ public sealed class ExcelPreviewService : IExcelPreviewService
             {
                 var row = table.Rows[r];
                 var ubicacion = ObtenerTexto(row, columnas.UbicacionIndex);
+                var solicitado = ObtenerTexto(row, columnas.SolicitadoIndex);
 
-                if (string.IsNullOrWhiteSpace(ubicacion) || EsFilaTotal(ubicacion))
+                // Detener lectura al llegar a la fila "Total" o a la sección resumen inferior (CIGA:, OFICIOS:, PUENTES:, etc.)
+                if (EsFinDeTabla(row, columnas, ubicacion, solicitado))
+                {
+                    break;
+                }
+
+                if (string.IsNullOrWhiteSpace(ubicacion))
                 {
                     continue;
                 }
 
-                var solicitado = ObtenerTexto(row, columnas.SolicitadoIndex);
                 var cuadrilla = ParsearCuadrilla(ObtenerTexto(row, columnas.CuadrillaIndex));
 
                 var actividades = new List<string>();
@@ -272,11 +278,15 @@ public sealed class ExcelPreviewService : IExcelPreviewService
             for (int c = 0; c < table.Columns.Count; c++)
             {
                 var raw = table.Rows[r][c]?.ToString()?.Trim();
-                if (string.IsNullOrWhiteSpace(raw) || !raw.Contains("Fecha", StringComparison.OrdinalIgnoreCase))
+                if (string.IsNullOrWhiteSpace(raw))
                     continue;
 
-                // Ejemplo: "Fecha: 01 Agosto 2026"
-                var match = Regex.Match(raw, @"(\d{1,2})\s+([A-Za-záéíóúÁÉÍÓÚñÑ]+)\s+(\d{4})");
+                // Ejemplos: "Fecha: 01 Agosto 2026", "Fecha : 01 de enero de 2026", "01 DE DICIEMBRE DE 2021"
+                var match = Regex.Match(
+                    raw,
+                    @"(\d{1,2})\s+(?:de\s+)?([A-Za-záéíóúÁÉÍÓÚñÑ]+)\s+(?:de\s+)?(\d{4})",
+                    RegexOptions.IgnoreCase);
+
                 if (match.Success &&
                     int.TryParse(match.Groups[1].Value, out var dia) &&
                     MesesEs.TryGetValue(Normalizar(match.Groups[2].Value), out var mes) &&
@@ -309,8 +319,8 @@ public sealed class ExcelPreviewService : IExcelPreviewService
         if (string.IsNullOrWhiteSpace(solicitado))
             return null;
 
-        // Ejemplos: "CIGA: 519604", "CIGA: STTGI2", "Oficio: OP-16308/2026"
-        var match = Regex.Match(solicitado, @"(?:CIGA|OFICIO)\s*[:#\-]?\s*([A-Za-z0-9\-\/]+)", RegexOptions.IgnoreCase);
+        // Ejemplos: "CIGA: 519604", "CIGA; 8918", "CIGA: STTGI2", "Oficio: OP-16308/2026", "Oficio-625/V/2022"
+        var match = Regex.Match(solicitado, @"(?:CIGA|OFICIO)\s*[:#;\-]?\s*([A-Za-z0-9\-\/\.]+)", RegexOptions.IgnoreCase);
         if (match.Success && !string.IsNullOrWhiteSpace(match.Groups[1].Value))
         {
             return match.Groups[1].Value.Trim();
@@ -330,7 +340,22 @@ public sealed class ExcelPreviewService : IExcelPreviewService
         if (solNorm.Contains("oficio"))
             return "OFICIO";
 
-        if (solNorm.Contains("lic") || solNorm.Contains("recorrido") || !string.IsNullOrWhiteSpace(solNorm))
+        if (EsEscuela(ubiNorm))
+            return "Escuelas";
+
+        if (EsPanteon(ubiNorm))
+            return "Panteones";
+
+        if (EsPuente(ubiNorm))
+            return "Puentes";
+
+        if (EsFeriaExpomex(ubiNorm))
+            return "Feria / Expomex";
+
+        if (EsDescacharrizacion(ubiNorm) || EsDescacharrizacion(solNorm))
+            return "Descacharrizacion";
+
+        if (solNorm.Contains("lic") || solNorm.Contains("ing") || solNorm.Contains("recorrido") || !string.IsNullOrWhiteSpace(solNorm))
             return "Recorrido Diario";
 
         if (ubiNorm.Contains("ciga"))
@@ -338,6 +363,44 @@ public sealed class ExcelPreviewService : IExcelPreviewService
 
         return "Otros";
     }
+
+    private static bool EsEscuela(string ubiNorm) =>
+        ubiNorm.Contains("escuela")
+        || ubiNorm.Contains("primaria")
+        || ubiNorm.Contains("secundaria")
+        || ubiNorm.Contains("preparatoria")
+        || Regex.IsMatch(ubiNorm, @"\bprepa\b")
+        || ubiNorm.Contains("jardin de ninos")
+        || ubiNorm.Contains("kinder")
+        || ubiNorm.Contains("guarderia")
+        || Regex.IsMatch(ubiNorm, @"\bcadi\b")
+        || Regex.IsMatch(ubiNorm, @"\bcobat\b")
+        || Regex.IsMatch(ubiNorm, @"\bcbtis\b")
+        || Regex.IsMatch(ubiNorm, @"\bcetis\b")
+        || ubiNorm.Contains("conalep")
+        || Regex.IsMatch(ubiNorm, @"(?<!\b(?:blvd\.?|bulevar|av\.?|avenida|calle|col\.?)\s+)universidad\b")
+        || ubiNorm.Contains("colegio")
+        || ubiNorm.Contains("institucion educativa")
+        || ubiNorm.Contains("centro de atencion multiple");
+
+    private static bool EsPanteon(string ubiNorm) =>
+        ubiNorm.Contains("panteon")
+        || ubiNorm.Contains("cementerio")
+        || ubiNorm.Contains("camposanto")
+        || ubiNorm.Contains("campo santo");
+
+    private static bool EsPuente(string ubiNorm) =>
+        Regex.IsMatch(ubiNorm, @"(?<!\bramon\s+)\bpuentes?\b");
+
+    private static bool EsFeriaExpomex(string ubiNorm) =>
+        ubiNorm.Contains("expomex")
+        || ubiNorm.Contains("expo feria")
+        || ubiNorm.Contains("feria expo")
+        || Regex.IsMatch(ubiNorm, @"\bferia\b");
+
+    private static bool EsDescacharrizacion(string ubiNorm) =>
+        ubiNorm.Contains("descacharriz")
+        || ubiNorm.Contains("cacharro");
 
     private static bool EstaMarcadaActividad(string valor)
     {
@@ -378,11 +441,40 @@ public sealed class ExcelPreviewService : IExcelPreviewService
             : 0m;
     }
 
-    private static bool EsFilaTotal(string ubicacion)
+    private static bool EsFinDeTabla(DataRow row, ColumnMap columnas, string ubicacion, string solicitado)
     {
-        var norm = Normalizar(ubicacion);
-        return norm.StartsWith("total") || norm == "totales" || norm == "subtotal";
+        var ubiNorm = Normalizar(ubicacion);
+        var solNorm = Normalizar(solicitado);
+
+        if (EsEtiquetaTotal(ubiNorm) || EsEtiquetaTotal(solNorm))
+            return true;
+
+        if (EsPieDePaginaResumen(ubiNorm))
+            return true;
+
+        // Verificar si "Total" aparece en otra celda de la fila dentro del rango de la tabla
+        var maxCol = Math.Min(row.Table.Columns.Count, Math.Max(columnas.SolicitadoIndex + 2, 12));
+        for (int c = 0; c < maxCol; c++)
+        {
+            var val = Normalizar(row[c]?.ToString());
+            if (EsEtiquetaTotal(val))
+                return true;
+        }
+
+        return false;
     }
+
+    private static bool EsEtiquetaTotal(string norm) =>
+        norm == "total" || norm == "totales" || norm == "subtotal" || norm.StartsWith("total:") || norm.StartsWith("totales:");
+
+    private static bool EsPieDePaginaResumen(string ubiNorm) =>
+        ubiNorm == "ciga:" || ubiNorm == "ciga"
+        || ubiNorm == "oficios:" || ubiNorm == "oficios"
+        || ubiNorm == "puentes:" || ubiNorm == "puentes"
+        || ubiNorm.StartsWith("institucion educativa")
+        || ubiNorm.StartsWith("valida:")
+        || ubiNorm.StartsWith("fr-09-06-")
+        || ubiNorm.StartsWith("revision");
 
     private static string ObtenerTexto(DataRow row, int index)
     {
