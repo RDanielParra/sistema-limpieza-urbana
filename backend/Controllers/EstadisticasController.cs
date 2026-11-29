@@ -57,6 +57,9 @@ public sealed class EstadisticasController : ControllerBase
             return BadRequest(new { mensaje = "La 'fechaInicio' no puede ser mayor que 'fechaFin'." });
         }
 
+        limite = Math.Clamp(limite, 1, 100);
+        offset = Math.Max(0, offset);
+
         var registros = await _estadisticasService.ListarRegistrosAsync(filtro, limite, offset);
         return Ok(registros);
     }

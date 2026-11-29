@@ -5,6 +5,7 @@ using LimpiezaUrbana.API.DTOs;
 using LimpiezaUrbana.API.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using Npgsql;
 
 namespace LimpiezaUrbana.API.Controllers;
@@ -22,10 +23,12 @@ public sealed class UsuariosController : ControllerBase
     };
 
     private readonly IDbConnectionFactory _db;
+    private readonly IMemoryCache _cache;
 
-    public UsuariosController(IDbConnectionFactory db)
+    public UsuariosController(IDbConnectionFactory db, IMemoryCache cache)
     {
         _db = db;
+        _cache = cache;
     }
 
     [HttpGet]
@@ -179,6 +182,8 @@ public sealed class UsuariosController : ControllerBase
         {
             return NotFound(new { mensaje = $"No se encontró el usuario con id {id}." });
         }
+
+        _cache.Remove($"usuario_activo_{id}");
 
         return Ok(actualizado);
     }

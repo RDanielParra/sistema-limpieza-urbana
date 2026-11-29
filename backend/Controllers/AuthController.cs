@@ -6,6 +6,7 @@ using LimpiezaUrbana.API.Models;
 using LimpiezaUrbana.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace LimpiezaUrbana.API.Controllers;
 
@@ -24,6 +25,7 @@ public sealed class AuthController : ControllerBase
 
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting("login")]
     public async Task<ActionResult<LoginResponse>> Login([FromBody] LoginRequest request)
     {
         const string sql = """
