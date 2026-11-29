@@ -15,6 +15,7 @@ public interface IExcelPreviewService
 public sealed class ExcelPreviewService : IExcelPreviewService
 {
     private const decimal FactorDefault = 1650m / 14m; // 117.85714285714286 kg/m3 exacto del Excel
+    private const int MaxFilasPorLibro = 5000;
     private readonly decimal _factorKgPorM3;
 
     private static readonly Dictionary<string, int> MesesEs = new(StringComparer.OrdinalIgnoreCase)
@@ -112,6 +113,12 @@ public sealed class ExcelPreviewService : IExcelPreviewService
 
                 // Regla crítica: ignorar columna kg del Excel y calcular siempre desde m3
                 var kg = m3 > 0 ? Math.Round(m3 * _factorKgPorM3, 2) : 0m;
+
+                if (response.Registros.Count >= MaxFilasPorLibro)
+                {
+                    throw new InvalidOperationException(
+                        $"El archivo excede el límite máximo permitido de {MaxFilasPorLibro} registros por carga.");
+                }
 
                 response.Registros.Add(new RegistroPrevisualizacionDto
                 {

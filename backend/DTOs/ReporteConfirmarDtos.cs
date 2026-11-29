@@ -16,6 +16,7 @@ public sealed class ConfirmarReporteRequest
 
     [Required(ErrorMessage = "Debe incluir al menos un registro.")]
     [MinLength(1, ErrorMessage = "Debe incluir al menos un registro.")]
+    [MaxLength(3000, ErrorMessage = "Se excedió el límite máximo de 3,000 registros por carga.")]
     public List<RegistroConfirmarDto> Registros { get; set; } = new();
 }
 
@@ -28,8 +29,10 @@ public sealed class RegistroConfirmarDto
     public int? NoCuadrilla { get; set; }
 
     [Required(ErrorMessage = "La ubicación es obligatoria.")]
+    [MaxLength(500, ErrorMessage = "La ubicación no puede exceder 500 caracteres.")]
     public string Ubicacion { get; set; } = string.Empty;
 
+    [MaxLength(15, ErrorMessage = "No se permiten más de 15 actividades por registro.")]
     public List<string> Actividades { get; set; } = new();
 
     [Required(ErrorMessage = "El campo Solicitado es obligatorio.")]
