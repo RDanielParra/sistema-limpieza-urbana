@@ -175,61 +175,61 @@ export function UserFormModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="user-form-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gris-950/60 dark:bg-black/70 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-gris-950/60 dark:bg-black/70 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isPending) onClose()
       }}
     >
-      <div className="w-full max-w-lg bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-200 dark:border-dark-border shadow-2xl overflow-hidden transition-colors duration-200">
-        <div className="h-1.5 bg-gradient-to-r from-guindo-900 via-dorado-500 to-guindo-900 dark:from-guindo-700 dark:via-dorado-400 dark:to-guindo-700" />
+      <div className="w-full sm:max-w-lg max-h-[92dvh] flex flex-col bg-blanco dark:bg-dark-surface rounded-t-2xl sm:rounded-2xl border-t sm:border border-gris-200 dark:border-dark-border shadow-2xl overflow-hidden transition-colors duration-200 animate-slu-sheet-up sm:animate-slu-panel-in">
+        <div className="h-1.5 bg-gradient-to-r from-guindo-900 via-dorado-500 to-guindo-900 dark:from-guindo-700 dark:via-dorado-400 dark:to-guindo-700 shrink-0" />
 
-        <div className="p-6 sm:p-7 space-y-5">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-guindo-100 dark:bg-guindo-900/50 text-guindo-900 dark:text-dorado-300 border border-guindo-900/15 dark:border-guindo-700/60 flex items-center justify-center shrink-0">
-                {isEditMode ? (
-                  <Pencil className="h-5 w-5" />
-                ) : (
-                  <UserPlus className="h-5 w-5" />
-                )}
-              </div>
-              <div>
-                <h2
-                  id="user-form-modal-title"
-                  className="text-lg font-bold text-gris-900 dark:text-dark-text"
-                >
-                  {isEditMode ? 'Editar usuario' : 'Nuevo usuario'}
-                </h2>
-                <p className="text-xs text-gris-500 dark:text-dark-muted">
-                  {isEditMode
-                    ? 'Modifica nombre, usuario, rol o asigna una nueva contraseña opcional.'
-                    : 'Asigna nombre de usuario, contraseña y rol de acceso.'}
-                </p>
-              </div>
+        <div className="px-5 pt-4 pb-3.5 sm:px-7 sm:pt-6 sm:pb-4 border-b border-gris-200 dark:border-dark-border flex items-start justify-between gap-4 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-10 w-10 rounded-xl bg-guindo-100 dark:bg-guindo-900/50 text-guindo-900 dark:text-dorado-300 border border-guindo-900/15 dark:border-guindo-700/60 flex items-center justify-center shrink-0">
+              {isEditMode ? (
+                <Pencil className="h-5 w-5" />
+              ) : (
+                <UserPlus className="h-5 w-5" />
+              )}
             </div>
-
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isPending}
-              aria-label="Cerrar ventana"
-              className="p-1.5 rounded-lg text-gris-500 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text hover:bg-gris-100 dark:hover:bg-dark-elevated transition-colors cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <div className="min-w-0">
+              <h2
+                id="user-form-modal-title"
+                className="text-base sm:text-lg font-bold text-gris-900 dark:text-dark-text"
+              >
+                {isEditMode ? 'Editar usuario' : 'Nuevo usuario'}
+              </h2>
+              <p className="text-xs text-gris-500 dark:text-dark-muted">
+                {isEditMode
+                  ? 'Modifica nombre, usuario, rol o asigna una nueva contraseña opcional.'
+                  : 'Asigna nombre de usuario, contraseña y rol de acceso.'}
+              </p>
+            </div>
           </div>
 
-          {formState.error && (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-xl border border-guindo-700/30 dark:border-guindo-600/60 bg-guindo-50 dark:bg-guindo-950/60 px-3.5 py-2.5 text-xs text-guindo-900 dark:text-guindo-100"
-            >
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-guindo-900 dark:text-dorado-300" />
-              <span>{formState.error}</span>
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isPending}
+            aria-label="Cerrar ventana"
+            className="h-9 w-9 rounded-lg flex items-center justify-center text-gris-500 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text hover:bg-gris-100 dark:hover:bg-dark-elevated transition-colors cursor-pointer shrink-0"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
 
-          <form action={formAction} className="space-y-4" noValidate>
+        <form action={formAction} className="flex-1 flex flex-col min-h-0" noValidate>
+          <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-7 sm:py-5 space-y-4">
+            {formState.error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-xl border border-guindo-700/30 dark:border-guindo-600/60 bg-guindo-50 dark:bg-guindo-950/60 px-3.5 py-2.5 text-xs text-guindo-900 dark:text-guindo-100"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-guindo-900 dark:text-dorado-300" />
+                <span>{formState.error}</span>
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <label
                 htmlFor="usuario-nombre-completo"
@@ -246,7 +246,7 @@ export function UserFormModal({
                 disabled={isPending}
                 placeholder="Ej. Juan Carlos Martínez"
                 aria-invalid={formState.fieldError === 'nombreCompleto'}
-                className={`w-full rounded-lg border bg-blanco dark:bg-dark-canvas px-3.5 py-2 text-sm text-gris-900 dark:text-dark-text placeholder:text-gris-500/70 focus:outline-none focus:ring-2 focus:ring-dorado-500/35 focus:border-guindo-900 dark:focus:border-dorado-400 ${
+                className={`w-full rounded-lg border bg-blanco dark:bg-dark-canvas px-3.5 py-2.5 sm:py-2 text-base sm:text-sm text-gris-900 dark:text-dark-text placeholder:text-gris-500/70 focus:outline-none focus:ring-2 focus:ring-dorado-500/35 focus:border-guindo-900 dark:focus:border-dorado-400 ${
                   formState.fieldError === 'nombreCompleto'
                     ? 'border-guindo-800 dark:border-guindo-600'
                     : 'border-gris-300 dark:border-dark-border'
@@ -270,11 +270,13 @@ export function UserFormModal({
                     name="username"
                     type="text"
                     autoComplete="off"
+                    autoCapitalize="none"
+                    autoCorrect="off"
                     defaultValue={formState.values.username}
                     disabled={isPending}
                     placeholder="Ej. jmartinez"
                     aria-invalid={formState.fieldError === 'username'}
-                    className={`w-full rounded-lg border bg-blanco dark:bg-dark-canvas pl-9 pr-3 py-2 text-sm text-gris-900 dark:text-dark-text placeholder:text-gris-500/70 focus:outline-none focus:ring-2 focus:ring-dorado-500/35 focus:border-guindo-900 dark:focus:border-dorado-400 ${
+                    className={`w-full rounded-lg border bg-blanco dark:bg-dark-canvas pl-9 pr-3 py-2.5 sm:py-2 text-base sm:text-sm text-gris-900 dark:text-dark-text placeholder:text-gris-500/70 focus:outline-none focus:ring-2 focus:ring-dorado-500/35 focus:border-guindo-900 dark:focus:border-dorado-400 ${
                       formState.fieldError === 'username'
                         ? 'border-guindo-800 dark:border-guindo-600'
                         : 'border-gris-300 dark:border-dark-border'
@@ -305,7 +307,7 @@ export function UserFormModal({
                         : 'Mínimo 6 caracteres'
                     }
                     aria-invalid={formState.fieldError === 'password'}
-                    className={`w-full rounded-lg border bg-blanco dark:bg-dark-canvas pl-9 pr-10 py-2 text-sm text-gris-900 dark:text-dark-text placeholder:text-gris-500/70 focus:outline-none focus:ring-2 focus:ring-dorado-500/35 focus:border-guindo-900 dark:focus:border-dorado-400 ${
+                    className={`w-full rounded-lg border bg-blanco dark:bg-dark-canvas pl-9 pr-11 py-2.5 sm:py-2 text-base sm:text-sm text-gris-900 dark:text-dark-text placeholder:text-gris-500/70 focus:outline-none focus:ring-2 focus:ring-dorado-500/35 focus:border-guindo-900 dark:focus:border-dorado-400 ${
                       formState.fieldError === 'password'
                         ? 'border-guindo-800 dark:border-guindo-600'
                         : 'border-gris-300 dark:border-dark-border'
@@ -321,7 +323,7 @@ export function UserFormModal({
                     aria-label={
                       showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
                     }
-                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-gris-500 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text cursor-pointer"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 h-8 w-8 flex items-center justify-center rounded-md text-gris-500 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text cursor-pointer"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" />
@@ -385,41 +387,41 @@ export function UserFormModal({
                 })}
               </div>
             </fieldset>
+          </div>
 
-            <div className="pt-2 flex items-center justify-end gap-2.5 border-t border-gris-200 dark:border-dark-border">
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={isPending}
-                className="rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated px-4 py-2 text-xs font-semibold text-gris-700 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text transition-colors cursor-pointer"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                disabled={isPending}
-                className="inline-flex items-center gap-2 rounded-lg bg-guindo-900 hover:bg-guindo-800 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco px-4 py-2 text-xs font-semibold shadow-sm transition-colors disabled:opacity-60 cursor-pointer"
-              >
-                {isPending ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>{isEditMode ? 'Guardando...' : 'Creando cuenta...'}</span>
-                  </>
-                ) : isEditMode ? (
-                  <>
-                    <Save className="h-3.5 w-3.5" />
-                    <span>Guardar cambios</span>
-                  </>
-                ) : (
-                  <>
-                    <UserPlus className="h-3.5 w-3.5" />
-                    <span>Crear usuario</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
-        </div>
+          <div className="px-5 py-3.5 pb-safe sm:px-7 sm:py-4 border-t border-gris-200 dark:border-dark-border bg-gris-100/50 dark:bg-dark-elevated/40 flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 sm:gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isPending}
+              className="w-full sm:w-auto rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated px-4 py-2.5 sm:py-2 text-xs font-semibold text-gris-700 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text transition-colors cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={isPending}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-guindo-900 hover:bg-guindo-800 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco px-4 py-2.5 sm:py-2 text-xs font-semibold shadow-sm transition-colors disabled:opacity-60 cursor-pointer"
+            >
+              {isPending ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>{isEditMode ? 'Guardando...' : 'Creando cuenta...'}</span>
+                </>
+              ) : isEditMode ? (
+                <>
+                  <Save className="h-3.5 w-3.5" />
+                  <span>Guardar cambios</span>
+                </>
+              ) : (
+                <>
+                  <UserPlus className="h-3.5 w-3.5" />
+                  <span>Crear usuario</span>
+                </>
+              )}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   )

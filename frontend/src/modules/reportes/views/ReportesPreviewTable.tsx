@@ -31,6 +31,7 @@ import {
   type RegistroPrevisualizacionDto,
 } from '../models/reporte.model'
 import { reportesService } from '../services/reportes.service'
+import { ReportesPreviewMobileCard } from './ReportesPreviewMobileCard'
 import { ReportesPreviewRow } from './ReportesPreviewRow'
 
 const PREVIEW_PAGE_SIZE_OPTIONS = [25, 50, 100] as const
@@ -300,28 +301,28 @@ export function ReportesPreviewTable({
     (effectiveSheet === 'ALL' && filteredRows.length > 0)
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       <section className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm overflow-hidden transition-colors duration-200">
         <div className="h-1.5 bg-gradient-to-r from-guindo-900 via-dorado-500 to-guindo-900 dark:from-guindo-700 dark:via-dorado-400/80 dark:to-guindo-700" />
 
-        <div className="p-5 sm:p-6 space-y-5">
+        <div className="p-4 sm:p-6 space-y-4 sm:space-y-5">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="flex items-start gap-3.5 min-w-0">
-              <div className="h-11 w-11 rounded-xl bg-guindo-100 dark:bg-guindo-900/50 text-guindo-900 dark:text-dorado-300 border border-guindo-900/15 dark:border-guindo-700/60 flex items-center justify-center shrink-0">
+            <div className="flex items-start gap-3 sm:gap-3.5 min-w-0">
+              <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl bg-guindo-100 dark:bg-guindo-900/50 text-guindo-900 dark:text-dorado-300 border border-guindo-900/15 dark:border-guindo-700/60 flex items-center justify-center shrink-0">
                 <FileSpreadsheet className="h-5 w-5" />
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-dorado-700 dark:text-dorado-300">
+                  <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.14em] sm:tracking-[0.16em] text-dorado-700 dark:text-dorado-300">
                     Paso 2 de 2 · Revisión y edición
                   </span>
                   {editedCount > 0 && (
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-dorado-100 dark:bg-dorado-500/15 text-dorado-700 dark:text-dorado-300 border border-dorado-500/40">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold bg-dorado-100 dark:bg-dorado-500/15 text-dorado-700 dark:text-dorado-300 border border-dorado-500/40">
                       {editedCount} editada(s)
                     </span>
                   )}
                 </div>
-                <h1 className="text-xl font-bold text-gris-900 dark:text-dark-text truncate">
+                <h1 className="text-base sm:text-xl font-bold text-gris-900 dark:text-dark-text truncate">
                   {preview.nombreArchivo}
                 </h1>
                 <p className="text-xs text-gris-500 dark:text-dark-muted">
@@ -331,8 +332,8 @@ export function ReportesPreviewTable({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="flex items-center gap-2">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
                 <label
                   htmlFor="reporte-mes"
                   className="text-xs font-semibold text-gris-700 dark:text-dark-muted"
@@ -348,7 +349,7 @@ export function ReportesPreviewTable({
                       preview.anio,
                     )
                   }
-                  className="rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-canvas px-2.5 py-1.5 text-xs font-semibold text-gris-900 dark:text-dark-text focus:outline-none focus:border-guindo-900 dark:focus:border-dorado-400"
+                  className="w-full sm:w-auto rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-canvas px-2.5 py-2 sm:py-1.5 text-base sm:text-xs font-semibold text-gris-900 dark:text-dark-text focus:outline-none focus:border-guindo-900 dark:focus:border-dorado-400"
                 >
                   <option value="">Seleccionar</option>
                   {MONTHS_ES.map((m) => (
@@ -359,7 +360,7 @@ export function ReportesPreviewTable({
                 </select>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
                 <label
                   htmlFor="reporte-anio"
                   className="text-xs font-semibold text-gris-700 dark:text-dark-muted"
@@ -379,42 +380,42 @@ export function ReportesPreviewTable({
                       e.target.value ? Number(e.target.value) : null,
                     )
                   }
-                  className="w-24 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-canvas px-3 py-1.5 text-xs font-semibold tabular-nums text-gris-900 dark:text-dark-text focus:outline-none focus:border-guindo-900 dark:focus:border-dorado-400"
+                  className="w-full sm:w-24 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-canvas px-3 py-2 sm:py-1.5 text-base sm:text-xs font-semibold tabular-nums text-gris-900 dark:text-dark-text focus:outline-none focus:border-guindo-900 dark:focus:border-dorado-400"
                 />
               </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="rounded-xl bg-gris-100/80 dark:bg-dark-canvas/60 border border-gris-300 dark:border-dark-border px-4 py-3">
-              <span className="block text-[11px] font-medium text-gris-500 dark:text-dark-muted">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+            <div className="rounded-xl bg-gris-100/80 dark:bg-dark-canvas/60 border border-gris-300 dark:border-dark-border px-3.5 sm:px-4 py-2.5 sm:py-3">
+              <span className="block text-[10px] sm:text-[11px] font-medium text-gris-500 dark:text-dark-muted truncate">
                 Barrido Manual (ml)
               </span>
-              <span className="text-lg font-bold tabular-nums text-gris-900 dark:text-dark-text">
+              <span className="text-base sm:text-lg font-bold tabular-nums text-gris-900 dark:text-dark-text">
                 {totals.ml.toLocaleString('es-MX', { maximumFractionDigits: 2 })}
               </span>
             </div>
-            <div className="rounded-xl bg-gris-100/80 dark:bg-dark-canvas/60 border border-gris-300 dark:border-dark-border px-4 py-3">
-              <span className="block text-[11px] font-medium text-gris-500 dark:text-dark-muted">
+            <div className="rounded-xl bg-gris-100/80 dark:bg-dark-canvas/60 border border-gris-300 dark:border-dark-border px-3.5 sm:px-4 py-2.5 sm:py-3">
+              <span className="block text-[10px] sm:text-[11px] font-medium text-gris-500 dark:text-dark-muted truncate">
                 Área atendida (m²)
               </span>
-              <span className="text-lg font-bold tabular-nums text-gris-900 dark:text-dark-text">
+              <span className="text-base sm:text-lg font-bold tabular-nums text-gris-900 dark:text-dark-text">
                 {totals.m2.toLocaleString('es-MX', { maximumFractionDigits: 2 })}
               </span>
             </div>
-            <div className="rounded-xl bg-gris-100/80 dark:bg-dark-canvas/60 border border-gris-300 dark:border-dark-border px-4 py-3">
-              <span className="block text-[11px] font-medium text-gris-500 dark:text-dark-muted">
+            <div className="rounded-xl bg-gris-100/80 dark:bg-dark-canvas/60 border border-gris-300 dark:border-dark-border px-3.5 sm:px-4 py-2.5 sm:py-3">
+              <span className="block text-[10px] sm:text-[11px] font-medium text-gris-500 dark:text-dark-muted truncate">
                 Volumen total (m³)
               </span>
-              <span className="text-lg font-bold tabular-nums text-gris-900 dark:text-dark-text">
+              <span className="text-base sm:text-lg font-bold tabular-nums text-gris-900 dark:text-dark-text">
                 {totals.m3.toLocaleString('es-MX', { maximumFractionDigits: 2 })}
               </span>
             </div>
-            <div className="rounded-xl bg-guindo-50 dark:bg-guindo-900/35 border border-guindo-900/20 dark:border-guindo-700/60 px-4 py-3">
-              <span className="block text-[11px] font-medium text-guindo-900 dark:text-dorado-300">
+            <div className="rounded-xl bg-guindo-50 dark:bg-guindo-900/35 border border-guindo-900/20 dark:border-guindo-700/60 px-3.5 sm:px-4 py-2.5 sm:py-3">
+              <span className="block text-[10px] sm:text-[11px] font-medium text-guindo-900 dark:text-dorado-300 truncate">
                 Peso calculado (kg)
               </span>
-              <span className="text-lg font-bold tabular-nums text-guindo-900 dark:text-dark-text">
+              <span className="text-base sm:text-lg font-bold tabular-nums text-guindo-900 dark:text-dark-text">
                 {totals.kg.toLocaleString('es-MX', {
                   minimumFractionDigits: 2,
                   maximumFractionDigits: 2,
@@ -428,9 +429,9 @@ export function ReportesPreviewTable({
               <button
                 type="button"
                 onClick={() => setShowWarnings((prev) => !prev)}
-                className="w-full px-4 py-2.5 flex items-center justify-between text-xs font-semibold text-dorado-700 dark:text-dorado-300 cursor-pointer"
+                className="w-full px-3.5 sm:px-4 py-2.5 flex items-center justify-between text-xs font-semibold text-dorado-700 dark:text-dorado-300 cursor-pointer"
               >
-                <span className="inline-flex items-center gap-2">
+                <span className="inline-flex items-center gap-2 text-left">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
                   <span>
                     {preview.advertencias.length} aviso(s) del servidor sobre el
@@ -438,9 +439,9 @@ export function ReportesPreviewTable({
                   </span>
                 </span>
                 {showWarnings ? (
-                  <ChevronUp className="h-4 w-4" />
+                  <ChevronUp className="h-4 w-4 shrink-0" />
                 ) : (
-                  <ChevronDown className="h-4 w-4" />
+                  <ChevronDown className="h-4 w-4 shrink-0" />
                 )}
               </button>
               {showWarnings && (
@@ -457,17 +458,17 @@ export function ReportesPreviewTable({
 
       <section
         ref={tableSectionRef}
-        className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm overflow-hidden transition-colors duration-200 scroll-mt-5"
+        className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm overflow-hidden transition-colors duration-200 scroll-mt-24"
       >
-        <div className="px-5 pt-4 pb-3.5 border-b border-gris-300 dark:border-dark-border space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <div className="px-4 sm:px-5 pt-4 pb-3.5 border-b border-gris-300 dark:border-dark-border space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
               {sheets.map(([hoja, count]) => (
                 <button
                   key={hoja}
                   type="button"
                   onClick={() => handleSelectSheet(hoja)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     effectiveSheet === hoja
                       ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
                       : 'bg-gris-100 dark:bg-dark-elevated text-gris-700 dark:text-dark-muted border border-gris-300/80 dark:border-dark-border hover:text-guindo-900 dark:hover:text-dark-text'
@@ -479,7 +480,7 @@ export function ReportesPreviewTable({
               <button
                 type="button"
                 onClick={() => handleSelectSheet('ALL')}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   effectiveSheet === 'ALL'
                     ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
                     : 'bg-gris-100 dark:bg-dark-elevated text-gris-700 dark:text-dark-muted border border-gris-300/80 dark:border-dark-border hover:text-guindo-900 dark:hover:text-dark-text'
@@ -492,7 +493,7 @@ export function ReportesPreviewTable({
             <button
               type="button"
               onClick={handleAddRow}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-dorado-500/60 bg-dorado-100/50 dark:bg-dorado-500/15 hover:bg-dorado-100 dark:hover:bg-dorado-500/25 px-3 py-1.5 text-xs font-semibold text-dorado-700 dark:text-dorado-300 transition-colors cursor-pointer shrink-0"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-lg border border-dorado-500/60 bg-dorado-100/50 dark:bg-dorado-500/15 hover:bg-dorado-100 dark:hover:bg-dorado-500/25 px-3 py-2 sm:py-1.5 text-xs font-semibold text-dorado-700 dark:text-dorado-300 transition-colors cursor-pointer shrink-0"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Agregar fila (Día {activeHojaForAdd})</span>
@@ -501,21 +502,21 @@ export function ReportesPreviewTable({
 
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
             <div className="flex flex-1 flex-col sm:flex-row gap-2">
-              <div className="relative flex-1 max-w-sm">
+              <div className="relative flex-1 sm:max-w-sm">
                 <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gris-500 dark:text-dark-muted" />
                 <input
                   type="text"
                   value={searchTerm}
                   onChange={(e) => handleSearchChange(e.target.value)}
                   placeholder="Buscar ubicación, solicitante o folio..."
-                  className="w-full rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-canvas pl-8 pr-8 py-1.5 text-xs text-gris-900 dark:text-dark-text placeholder:text-gris-500/70 focus:outline-none focus:border-guindo-900 dark:focus:border-dorado-400"
+                  className="w-full rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-canvas pl-8 pr-8 py-2 sm:py-1.5 text-base sm:text-xs text-gris-900 dark:text-dark-text placeholder:text-gris-500/70 focus:outline-none focus:border-guindo-900 dark:focus:border-dorado-400"
                 />
                 {searchTerm && (
                   <button
                     type="button"
                     onClick={() => handleSearchChange('')}
                     aria-label="Limpiar búsqueda"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-gris-500 hover:text-gris-900 dark:text-dark-muted dark:hover:text-dark-text cursor-pointer"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-gris-500 hover:text-gris-900 dark:text-dark-muted dark:hover:text-dark-text cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -526,7 +527,7 @@ export function ReportesPreviewTable({
                 aria-label="Filtrar por categoría"
                 value={categoryFilter}
                 onChange={(e) => handleCategoryChange(e.target.value)}
-                className="rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-canvas px-3 py-1.5 text-xs font-medium text-gris-800 dark:text-dark-text focus:outline-none focus:border-guindo-900 dark:focus:border-dorado-400"
+                className="rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-canvas px-3 py-2 sm:py-1.5 text-base sm:text-xs font-medium text-gris-800 dark:text-dark-text focus:outline-none focus:border-guindo-900 dark:focus:border-dorado-400"
               >
                 <option value="ALL">Todas las categorías</option>
                 {REPORT_CATEGORIES.map((cat) => (
@@ -539,19 +540,48 @@ export function ReportesPreviewTable({
 
             <p className="inline-flex items-center gap-1.5 text-[11px] text-gris-500 dark:text-dark-muted">
               <Info className="h-3.5 w-3.5 text-dorado-700 dark:text-dorado-300 shrink-0" />
-              <span>Haz clic directamente sobre cualquier dato para editarlo.</span>
+              <span className="lg:hidden">Toca cualquier campo para editarlo.</span>
+              <span className="hidden lg:inline">
+                Haz clic directamente sobre cualquier dato para editarlo.
+              </span>
             </p>
           </div>
         </div>
 
+        {/* Vista móvil / tablet en tarjetas editables */}
         <div
-          className={`overflow-x-auto transition-opacity duration-150 ${
+          className={`lg:hidden p-3 sm:p-4 space-y-3 bg-gris-100/40 dark:bg-dark-canvas/35 transition-opacity duration-150 ${
+            isSearchStale ? 'opacity-70' : 'opacity-100'
+          }`}
+        >
+          {paginatedRows.length === 0 ? (
+            <div className="py-12 text-center text-sm text-gris-500 dark:text-dark-muted">
+              No se encontraron registros con los filtros actuales.
+            </div>
+          ) : (
+            paginatedRows.map((row) => (
+              <ReportesPreviewMobileCard
+                key={row.idTemporal}
+                row={row}
+                factorKgPorM3={preview.factorKgPorM3}
+                onUpdateRow={onUpdateRow}
+                onToggleActivity={onToggleActivity}
+                onSetCustomActivity={onSetCustomActivity}
+                onDeleteRow={onDeleteRow}
+              />
+            ))
+          )}
+        </div>
+
+        {/* Vista escritorio en tabla */}
+        <div
+          className={`hidden lg:block overflow-x-auto transition-opacity duration-150 ${
             isSearchStale ? 'opacity-70' : 'opacity-100'
           }`}
         >
           <table className="w-full text-left border-collapse min-w-[1040px]">
             <thead>
-              <tr className="bg-gris-100/90 dark:bg-dark-elevated/90 text-[10px] font-bold uppercase tracking-wider text-gris-600 dark:text-dorado-300/90 border-b border-gris-300 dark:border-dark-border">
+              <tr className="bg-gris-100/90 dark:bg-dark-elevated/90 text-[10px] font-bold uppercase tracking-wider text-gris-700 dark:text-dorado-300/90 border-b border-gris-300 dark:border-dark-border">
                 <th className="py-3 px-2.5 w-[116px]">Día / Fecha</th>
                 <th className="py-3 px-1.5 w-[56px] text-center">Cuad.</th>
                 <th className="py-3 px-2.5">Ubicación</th>
@@ -595,8 +625,8 @@ export function ReportesPreviewTable({
         </div>
 
         {showPaginationBar && (
-          <div className="px-5 py-3 border-t border-gris-300 dark:border-dark-border bg-gris-100/60 dark:bg-dark-canvas/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3 text-xs text-gris-600 dark:text-dark-muted tabular-nums">
+          <div className="px-4 sm:px-5 py-3 border-t border-gris-300 dark:border-dark-border bg-gris-100/60 dark:bg-dark-canvas/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between sm:justify-start gap-3 text-xs text-gris-700 dark:text-dark-muted tabular-nums">
               <span>
                 Mostrando{' '}
                 <strong className="text-gris-900 dark:text-dark-text">
@@ -611,7 +641,7 @@ export function ReportesPreviewTable({
               <div className="flex items-center gap-1.5">
                 <label
                   htmlFor="preview-page-size"
-                  className="text-xs font-medium text-gris-600 dark:text-dark-muted"
+                  className="text-xs font-medium text-gris-700 dark:text-dark-muted"
                 >
                   Por página:
                 </label>
@@ -619,7 +649,7 @@ export function ReportesPreviewTable({
                   id="preview-page-size"
                   value={pageSize}
                   onChange={(e) => handlePageSizeChange(Number(e.target.value))}
-                  className="rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-canvas px-2 py-1 text-xs font-semibold text-gris-800 dark:text-dark-text focus:outline-none focus:border-guindo-900 dark:focus:border-dorado-400"
+                  className="rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-canvas px-2 py-1 text-sm sm:text-xs font-semibold text-gris-800 dark:text-dark-text focus:outline-none focus:border-guindo-900 dark:focus:border-dorado-400"
                 >
                   {PREVIEW_PAGE_SIZE_OPTIONS.map((size) => (
                     <option key={size} value={size}>
@@ -633,48 +663,54 @@ export function ReportesPreviewTable({
             {totalPages > 1 && (
               <nav
                 aria-label="Paginación de vista previa"
-                className="flex items-center gap-1 flex-wrap"
+                className="flex items-center justify-between sm:justify-end gap-1.5 sm:gap-1 w-full sm:w-auto"
               >
                 <button
                   type="button"
                   disabled={safePage <= 1}
                   onClick={() => handlePageChange(safePage - 1)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated px-2.5 py-1.5 text-xs font-semibold text-gris-700 dark:text-dark-text hover:border-dorado-500 hover:text-guindo-900 dark:hover:text-dorado-300 disabled:opacity-45 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated px-3 sm:px-2.5 py-2 sm:py-1.5 text-xs font-semibold text-gris-700 dark:text-dark-text hover:border-dorado-500 hover:text-guindo-900 dark:hover:text-dorado-300 disabled:opacity-45 transition-colors cursor-pointer"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                   <span>Anterior</span>
                 </button>
 
-                {pageNumbers.map((item, idx) =>
-                  item === 'ellipsis' ? (
-                    <span
-                      key={`ellipsis-${idx}`}
-                      className="px-2 text-xs text-gris-500 dark:text-dark-muted select-none"
-                    >
-                      …
-                    </span>
-                  ) : (
-                    <button
-                      key={item}
-                      type="button"
-                      onClick={() => handlePageChange(item)}
-                      aria-current={item === safePage ? 'page' : undefined}
-                      className={`min-w-[32px] h-8 rounded-lg text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
-                        item === safePage
-                          ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
-                          : 'border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated text-gris-700 dark:text-dark-muted hover:border-dorado-600 hover:text-guindo-900 dark:hover:text-dark-text'
-                      }`}
-                    >
-                      {item}
-                    </button>
-                  ),
-                )}
+                <span className="sm:hidden text-xs font-semibold text-gris-700 dark:text-dark-muted tabular-nums">
+                  {safePage} / {totalPages}
+                </span>
+
+                <div className="hidden sm:flex items-center gap-1">
+                  {pageNumbers.map((item, idx) =>
+                    item === 'ellipsis' ? (
+                      <span
+                        key={`ellipsis-${idx}`}
+                        className="px-2 text-xs text-gris-500 dark:text-dark-muted select-none"
+                      >
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => handlePageChange(item)}
+                        aria-current={item === safePage ? 'page' : undefined}
+                        className={`min-w-[32px] h-8 rounded-lg text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
+                          item === safePage
+                            ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
+                            : 'border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated text-gris-700 dark:text-dark-muted hover:border-dorado-600 hover:text-guindo-900 dark:hover:text-dark-text'
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    ),
+                  )}
+                </div>
 
                 <button
                   type="button"
                   disabled={safePage >= totalPages}
                   onClick={() => handlePageChange(safePage + 1)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated px-2.5 py-1.5 text-xs font-semibold text-gris-700 dark:text-dark-text hover:border-dorado-500 hover:text-guindo-900 dark:hover:text-dorado-300 disabled:opacity-45 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated px-3 sm:px-2.5 py-2 sm:py-1.5 text-xs font-semibold text-gris-700 dark:text-dark-text hover:border-dorado-500 hover:text-guindo-900 dark:hover:text-dorado-300 disabled:opacity-45 transition-colors cursor-pointer"
                 >
                   <span>Siguiente</span>
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -684,7 +720,7 @@ export function ReportesPreviewTable({
           </div>
         )}
 
-        <div className="px-5 py-2.5 border-t border-gris-300/70 dark:border-dark-border/70 bg-gris-100/40 dark:bg-dark-canvas/40 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-gris-500 dark:text-dark-muted">
+        <div className="px-4 sm:px-5 py-2.5 border-t border-gris-300/70 dark:border-dark-border/70 bg-gris-100/40 dark:bg-dark-canvas/40 flex flex-wrap items-center gap-x-3.5 sm:gap-x-4 gap-y-1 text-[11px] text-gris-500 dark:text-dark-muted">
           <span className="font-semibold text-gris-700 dark:text-dark-text">
             Claves:
           </span>
@@ -700,7 +736,7 @@ export function ReportesPreviewTable({
 
         <form
           action={formAction}
-          className="px-5 py-4 bg-gris-100/70 dark:bg-dark-elevated/60 border-t border-gris-300 dark:border-dark-border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          className="px-4 sm:px-5 py-4 bg-gris-100/70 dark:bg-dark-elevated/60 border-t border-gris-300 dark:border-dark-border flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4"
         >
           <div className="space-y-1 text-xs">
             {confirmState.error ? (
@@ -720,7 +756,7 @@ export function ReportesPreviewTable({
                 </span>
               </p>
             ) : (
-              <p className="text-gris-600 dark:text-dark-muted">
+              <p className="text-gris-700 dark:text-dark-muted">
                 Mostrando{' '}
                 <strong className="text-gris-900 dark:text-dark-text">
                   {filteredRows.length}
@@ -734,12 +770,12 @@ export function ReportesPreviewTable({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={onDiscard}
               disabled={isConfirming}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-surface hover:border-guindo-800 px-3.5 py-2 text-xs font-semibold text-gris-700 dark:text-dark-muted transition-colors disabled:opacity-60 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-surface hover:border-guindo-800 px-3.5 py-2.5 sm:py-2 text-xs font-semibold text-gris-700 dark:text-dark-muted transition-colors disabled:opacity-60 cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Descartar y subir otro</span>
@@ -748,7 +784,7 @@ export function ReportesPreviewTable({
             <button
               type="submit"
               disabled={isConfirming || preview.registros.length === 0}
-              className="inline-flex items-center gap-2 rounded-lg bg-guindo-900 hover:bg-guindo-800 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco px-5 py-2 text-xs font-semibold shadow-sm transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-guindo-900 hover:bg-guindo-800 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco px-5 py-2.5 sm:py-2 text-xs font-semibold shadow-sm transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
             >
               {isConfirming ? (
                 <>

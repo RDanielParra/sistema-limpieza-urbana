@@ -32,23 +32,23 @@ export function ProcessingProgressCard({
     <section className="max-w-2xl mx-auto bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm overflow-hidden transition-colors duration-200">
       <div className="h-1.5 bg-gradient-to-r from-guindo-900 via-dorado-500 to-guindo-900 dark:from-guindo-700 dark:via-dorado-400 dark:to-guindo-700" />
 
-      <div className="p-6 sm:p-8 space-y-6">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="h-12 w-12 rounded-xl bg-guindo-100 dark:bg-guindo-900/50 text-guindo-900 dark:text-dorado-300 border border-guindo-900/15 dark:border-guindo-700/60 flex items-center justify-center shrink-0">
-              <FileSpreadsheet className="h-6 w-6" />
+      <div className="p-4 sm:p-8 space-y-5 sm:space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4">
+          <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
+            <div className="h-11 w-11 sm:h-12 sm:w-12 rounded-xl bg-guindo-100 dark:bg-guindo-900/50 text-guindo-900 dark:text-dorado-300 border border-guindo-900/15 dark:border-guindo-700/60 flex items-center justify-center shrink-0">
+              <FileSpreadsheet className="h-5 w-5 sm:h-6 sm:w-6" />
             </div>
             <div className="min-w-0">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-dorado-700 dark:text-dorado-300">
+              <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.14em] sm:tracking-[0.16em] text-dorado-700 dark:text-dorado-300">
                 Analizando libro de Excel
               </span>
-              <h1 className="text-lg font-bold text-gris-900 dark:text-dark-text truncate">
+              <h1 className="text-base sm:text-lg font-bold text-gris-900 dark:text-dark-text truncate">
                 {fileName}
               </h1>
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-gris-100 dark:bg-dark-elevated text-gris-700 dark:text-dark-text border border-gris-300 dark:border-dark-border tabular-nums shrink-0">
+          <span className="self-start inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-gris-100 dark:bg-dark-elevated text-gris-700 dark:text-dark-text border border-gris-300 dark:border-dark-border tabular-nums shrink-0">
             <Clock className="h-3.5 w-3.5 text-dorado-700 dark:text-dorado-300" />
             {formatElapsed(elapsedSeconds)}
           </span>
@@ -112,7 +112,7 @@ export function ProcessingProgressCard({
           <button
             type="button"
             onClick={onCancel}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated hover:border-guindo-800 hover:text-guindo-900 dark:hover:text-guindo-100 px-3.5 py-2 text-xs font-semibold text-gris-700 dark:text-dark-muted transition-colors cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated hover:border-guindo-800 hover:text-guindo-900 dark:hover:text-guindo-100 px-3.5 py-2.5 sm:py-2 text-xs font-semibold text-gris-700 dark:text-dark-muted transition-colors cursor-pointer"
           >
             <XCircle className="h-4 w-4" />
             <span>Cancelar proceso</span>
