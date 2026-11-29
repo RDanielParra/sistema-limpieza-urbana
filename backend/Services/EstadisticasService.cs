@@ -1,3 +1,4 @@
+using System.Globalization;
 using Dapper;
 using LimpiezaUrbana.API.Data;
 using LimpiezaUrbana.API.DTOs;
@@ -8,7 +9,7 @@ public interface IEstadisticasService
 {
     Task<EstadisticasResponse> ObtenerEstadisticasAsync(EstadisticasFiltroQuery filtro);
     Task<IEnumerable<CategoriaCatalogoDto>> ObtenerCategoriasAsync();
-    Task<IEnumerable<RegistroOperativoConsultaDto>> ListarRegistrosAsync(EstadisticasFiltroQuery filtro, int limite, int offset);
+    Task<RegistrosPaginadosResponse> ListarRegistrosAsync(EstadisticasRegistrosQuery filtro, int limite, int offset);
 }
 
 public sealed class EstadisticasService : IEstadisticasService
@@ -74,37 +75,135 @@ public sealed class EstadisticasService : IEstadisticasService
         return await conn.QueryAsync<CategoriaCatalogoDto>(sql);
     }
 
-    public async Task<IEnumerable<RegistroOperativoConsultaDto>> ListarRegistrosAsync(
-        EstadisticasFiltroQuery filtro,
+    public async Task<RegistrosPaginadosResponse> ListarRegistrosAsync(
+        EstadisticasRegistrosQuery filtro,
         int limite,
         int offset)
     {
         var baseParams = CrearParametrosFiltro(filtro);
-        const string sql = """
-            SELECT * FROM sp_listar_registros(
-                CAST(@FechaInicio AS DATE),
-                CAST(@FechaFin AS DATE),
-                CAST(@Mes AS INT),
-                CAST(@Anio AS INT),
-                CAST(@CategoriaIds AS INT[]),
-                @Limite,
-                @Offset
-            );
+        var textoLimpio = string.IsNullOrWhiteSpace(filtro.Texto) ? null : filtro.Texto.Trim();
+        var textoPattern = textoLimpio is null ? null : $"%{EscaparLike(textoLimpio)}%";
+
+        short? textoNum = textoLimpio is not null &&
+                          short.TryParse(textoLimpio, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedShort)
+            ? parsedShort
+            : null;
+
+        long? textoLong = textoLimpio is not null &&
+                          long.TryParse(textoLimpio, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedLong)
+            ? parsedLong
+            : null;
+
+        const string whereSql = """
+            WHERE (CAST(@FechaInicio AS DATE) IS NULL OR r.fecha >= CAST(@FechaInicio AS DATE))
+              AND (CAST(@FechaFin AS DATE) IS NULL OR r.fecha <= CAST(@FechaFin AS DATE))
+              AND (CAST(@Mes AS INT) IS NULL OR EXTRACT(MONTH FROM r.fecha) = CAST(@Mes AS INT))
+              AND (CAST(@Anio AS INT) IS NULL OR EXTRACT(YEAR FROM r.fecha) = CAST(@Anio AS INT))
+              AND (CAST(@CategoriaIds AS INT[]) IS NULL OR r.categoria_id = ANY(CAST(@CategoriaIds AS INT[])))
+              AND (CAST(@NoCuadrilla AS SMALLINT) IS NULL OR cu.numero = CAST(@NoCuadrilla AS SMALLINT))
+              AND (
+                  CAST(@TextoPattern AS TEXT) IS NULL
+                  OR r.ubicacion ILIKE CAST(@TextoPattern AS TEXT) ESCAPE '\'
+                  OR r.solicitado_raw ILIKE CAST(@TextoPattern AS TEXT) ESCAPE '\'
+                  OR COALESCE(r.numero_oficio, '') ILIKE CAST(@TextoPattern AS TEXT) ESCAPE '\'
+                  OR c.nombre ILIKE CAST(@TextoPattern AS TEXT) ESCAPE '\'
+                  OR EXISTS (
+                      SELECT 1
+                      FROM registro_actividades ra
+                      INNER JOIN catalogo_actividades ca ON ca.id = ra.actividad_id
+                      WHERE ra.registro_id = r.id
+                        AND (
+                            ca.clave ILIKE CAST(@TextoPattern AS TEXT) ESCAPE '\'
+                            OR ca.nombre ILIKE CAST(@TextoPattern AS TEXT) ESCAPE '\'
+                        )
+                  )
+                  OR (CAST(@TextoNum AS SMALLINT) IS NOT NULL AND cu.numero = CAST(@TextoNum AS SMALLINT))
+                  OR (CAST(@TextoLong AS BIGINT) IS NOT NULL AND r.id = CAST(@TextoLong AS BIGINT))
+              )
+            """;
+
+        // Consulta consolidada en un solo viaje a BD (totales sin multiplicar por actividades + página actual)
+        // Índices recomendados opcionales en Supabase para búsqueda/filtros:
+        //   CREATE INDEX IF NOT EXISTS idx_registros_fecha_id_desc ON registros_operativos(fecha DESC, id DESC);
+        //   CREATE INDEX IF NOT EXISTS idx_registros_cuadrilla ON registros_operativos(cuadrilla_id);
+        //   CREATE INDEX IF NOT EXISTS idx_registros_numero_oficio ON registros_operativos(numero_oficio);
+        const string batchSql = $"""
+            SELECT
+                COUNT(*)::BIGINT AS total_registros,
+                COALESCE(SUM(r.ml), 0) AS ml,
+                COALESCE(SUM(r.m2), 0) AS m2,
+                COALESCE(SUM(r.m3), 0) AS m3,
+                COALESCE(SUM(r.kg), 0) AS kg
+            FROM registros_operativos r
+            INNER JOIN categorias c ON c.id = r.categoria_id
+            LEFT JOIN cuadrillas cu ON cu.id = r.cuadrilla_id
+            {whereSql};
+
+            WITH pagina AS (
+                SELECT
+                    r.id,
+                    r.carga_id,
+                    r.fecha::TIMESTAMP AS fecha_dt,
+                    cu.numero AS no_cuadrilla,
+                    r.ubicacion,
+                    r.solicitado_raw,
+                    r.numero_oficio,
+                    c.nombre AS categoria,
+                    r.ml,
+                    r.m2,
+                    r.m3,
+                    r.kg
+                FROM registros_operativos r
+                INNER JOIN categorias c ON c.id = r.categoria_id
+                LEFT JOIN cuadrillas cu ON cu.id = r.cuadrilla_id
+                {whereSql}
+                ORDER BY r.fecha DESC, r.id DESC
+                LIMIT @Limite
+                OFFSET @Offset
+            )
+            SELECT
+                p.id,
+                p.carga_id,
+                p.fecha_dt,
+                p.no_cuadrilla,
+                p.ubicacion,
+                p.solicitado_raw,
+                p.numero_oficio,
+                p.categoria,
+                COALESCE((
+                    SELECT STRING_AGG(ca.clave, ', ' ORDER BY ca.id)
+                    FROM registro_actividades ra
+                    INNER JOIN catalogo_actividades ca ON ca.id = ra.actividad_id
+                    WHERE ra.registro_id = p.id
+                ), '') AS actividades,
+                p.ml,
+                p.m2,
+                p.m3,
+                p.kg
+            FROM pagina p
+            ORDER BY p.fecha_dt DESC, p.id DESC;
             """;
 
         using var conn = _db.CreateConnection();
-        var rows = await conn.QueryAsync<RegistroRow>(sql, new
+        using var multi = await conn.QueryMultipleAsync(batchSql, new
         {
             baseParams.FechaInicio,
             baseParams.FechaFin,
             baseParams.Mes,
             baseParams.Anio,
             baseParams.CategoriaIds,
+            filtro.NoCuadrilla,
+            TextoPattern = textoPattern,
+            TextoNum = textoNum,
+            TextoLong = textoLong,
             Limite = limite,
             Offset = offset
         });
 
-        return rows.Select(r => new RegistroOperativoConsultaDto
+        var totales = await multi.ReadSingleAsync<TotalesAcumuladosDto>();
+        var rows = await multi.ReadAsync<RegistroRow>();
+
+        var items = rows.Select(r => new RegistroOperativoConsultaDto
         {
             Id = r.Id,
             CargaId = r.CargaId,
@@ -121,8 +220,23 @@ public sealed class EstadisticasService : IEstadisticasService
             M2 = r.M2,
             M3 = r.M3,
             Kg = r.Kg
-        });
+        }).ToList();
+
+        return new RegistrosPaginadosResponse
+        {
+            Items = items,
+            Total = totales.TotalRegistros,
+            Limite = limite,
+            Offset = offset,
+            Totales = totales
+        };
     }
+
+    private static string EscaparLike(string texto) =>
+        texto
+            .Replace("\\", "\\\\")
+            .Replace("%", "\\%")
+            .Replace("_", "\\_");
 
     private static FiltroSqlParams CrearParametrosFiltro(EstadisticasFiltroQuery filtro) => new()
     {

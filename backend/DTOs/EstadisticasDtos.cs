@@ -1,12 +1,18 @@
 namespace LimpiezaUrbana.API.DTOs;
 
-public sealed class EstadisticasFiltroQuery
+public class EstadisticasFiltroQuery
 {
     public DateOnly? FechaInicio { get; set; }
     public DateOnly? FechaFin { get; set; }
     public int? Mes { get; set; }
     public int? Anio { get; set; }
     public int[]? CategoriaIds { get; set; }
+}
+
+public sealed class EstadisticasRegistrosQuery : EstadisticasFiltroQuery
+{
+    public string? Texto { get; set; }
+    public short? NoCuadrilla { get; set; }
 }
 
 public sealed class TotalesAcumuladosDto
@@ -94,4 +100,13 @@ public sealed class RegistroOperativoConsultaDto
     public decimal M2 { get; set; }
     public decimal M3 { get; set; }
     public decimal Kg { get; set; }
+}
+
+public sealed class RegistrosPaginadosResponse
+{
+    public List<RegistroOperativoConsultaDto> Items { get; set; } = new();
+    public long Total { get; set; }
+    public int Limite { get; set; }
+    public int Offset { get; set; }
+    public TotalesAcumuladosDto Totales { get; set; } = new();
 }
