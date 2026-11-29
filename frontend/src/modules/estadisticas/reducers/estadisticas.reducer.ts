@@ -1,4 +1,5 @@
 import {
+  EMPTY_DISPONIBILIDAD_TEMPORAL,
   getAdaptiveSeriesConfig,
   type EstadisticasAction,
   type EstadisticasState,
@@ -7,6 +8,7 @@ import {
 export const INITIAL_ESTADISTICAS_STATE: EstadisticasState = {
   filtros: {},
   categorias: [],
+  disponibilidad: EMPTY_DISPONIBILIDAD_TEMPORAL,
   estadisticas: null,
   registros: [],
   metricaActiva: 'kg',
@@ -81,6 +83,7 @@ export function estadisticasReducer(
         ...state,
         estadisticas: action.payload.estadisticas,
         registros: action.payload.registros,
+        disponibilidad: action.payload.disponibilidad ?? state.disponibilidad,
         modoSerie: adaptive.recommendedModo,
         isLoadingDashboard: false,
         isLoadingRegistros: false,

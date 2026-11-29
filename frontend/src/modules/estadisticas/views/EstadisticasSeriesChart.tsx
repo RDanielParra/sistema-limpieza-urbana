@@ -11,6 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import { useSlidingIndicator } from '../../core/hooks/useSlidingIndicator'
 import { useThemeController } from '../../core/hooks/useThemeController'
 import { useEstadisticasController } from '../hooks/useEstadisticasController'
 import {
@@ -24,6 +25,7 @@ import {
   getAdaptiveSeriesConfig,
   getMetricaConfig,
   type MetricaEstadistica,
+  type SerieTemporalModo,
 } from '../models/estadisticas.model'
 import { getChartThemeColors } from './chartTheme'
 
@@ -102,6 +104,16 @@ export function EstadisticasSeriesChart() {
   const activeModo = adaptiveConfig.availableModos.includes(state.modoSerie)
     ? state.modoSerie
     : adaptiveConfig.recommendedModo
+
+  const modosDepsKey = adaptiveConfig.availableModos.join('|')
+  const {
+    containerRef: modoGroupRef,
+    registerItem: registerModoBtn,
+    metrics: modoIndicator,
+  } = useSlidingIndicator<SerieTemporalModo>(
+    adaptiveConfig.availableModos.length > 1 ? activeModo : null,
+    modosDepsKey,
+  )
 
   const chartData = useMemo<SeriesChartPoint[]>(() => {
     if (!state.estadisticas) return []
@@ -192,17 +204,34 @@ export function EstadisticasSeriesChart() {
         <div className="flex items-center gap-2 flex-wrap">
           {adaptiveConfig.availableModos.length > 1 ? (
             <div
+              ref={modoGroupRef}
               role="group"
               aria-label="Agrupación temporal"
-              className="inline-flex rounded-lg bg-gris-100 dark:bg-dark-elevated p-0.5 border border-gris-300 dark:border-dark-border"
+              className="relative inline-flex rounded-lg bg-gris-100 dark:bg-dark-elevated p-0.5 border border-gris-300 dark:border-dark-border"
             >
+              {modoIndicator.visible && (
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute top-0 left-0 rounded-md bg-guindo-900 dark:bg-guindo-700 shadow-xs ${
+                    modoIndicator.animated
+                      ? 'transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                      : ''
+                  }`}
+                  style={{
+                    width: `${modoIndicator.width}px`,
+                    height: `${modoIndicator.height}px`,
+                    transform: `translate3d(${modoIndicator.left}px, ${modoIndicator.top}px, 0)`,
+                  }}
+                />
+              )}
               {adaptiveConfig.availableModos.includes('mes') && (
                 <button
+                  ref={registerModoBtn('mes')}
                   type="button"
                   onClick={() => setModoSerie('mes')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors duration-200 cursor-pointer ${
                     activeModo === 'mes'
-                      ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
+                      ? 'text-blanco'
                       : 'text-gris-700 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text'
                   }`}
                 >
@@ -212,11 +241,12 @@ export function EstadisticasSeriesChart() {
               )}
               {adaptiveConfig.availableModos.includes('semana') && (
                 <button
+                  ref={registerModoBtn('semana')}
                   type="button"
                   onClick={() => setModoSerie('semana')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors duration-200 cursor-pointer ${
                     activeModo === 'semana'
-                      ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
+                      ? 'text-blanco'
                       : 'text-gris-700 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text'
                   }`}
                 >
@@ -225,11 +255,12 @@ export function EstadisticasSeriesChart() {
               )}
               {adaptiveConfig.availableModos.includes('fecha') && (
                 <button
+                  ref={registerModoBtn('fecha')}
                   type="button"
                   onClick={() => setModoSerie('fecha')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors duration-200 cursor-pointer ${
                     activeModo === 'fecha'
-                      ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco shadow-xs'
+                      ? 'text-blanco'
                       : 'text-gris-700 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text'
                   }`}
                 >
