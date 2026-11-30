@@ -33,6 +33,21 @@ public sealed class ReportesPersistenceService : IReportesPersistenceService
 
         try
         {
+            // Bloqueo transaccional por (año, mes) para evitar condiciones de carrera
+            // si dos usuarios confirman el mismo mes simultáneamente.
+            await conn.ExecuteAsync(
+                "SELECT pg_advisory_xact_lock(@LockKey);",
+                new { LockKey = (anioFinal * 100) + mesFinal },
+                tx);
+
+            // Reemplazar carga previa del mismo mes/año de forma atómica.
+            // registros_operativos y registro_actividades se eliminan por ON DELETE CASCADE;
+            // si algo falla después, tx.Rollback() restaura los datos previos intactos.
+            var cargasEliminadas = await conn.ExecuteAsync(
+                "DELETE FROM cargas_mensuales WHERE mes = @Mes AND anio = @Anio;",
+                new { Mes = mesFinal, Anio = anioFinal },
+                tx);
+
             const string insertCargaSql = """
                 INSERT INTO cargas_mensuales (mes, anio, nombre_archivo, usuario_id)
                 VALUES (@Mes, @Anio, @NombreArchivo, @UsuarioId)
@@ -210,7 +225,8 @@ public sealed class ReportesPersistenceService : IReportesPersistenceService
                 Anio = anioFinal,
                 NombreArchivo = request.NombreArchivo.Trim(),
                 TotalRegistrosGuardados = count,
-                TotalKgCalculado = totalKg
+                TotalKgCalculado = totalKg,
+                ReemplazoCargaPrevia = cargasEliminadas > 0
             };
         }
         catch
