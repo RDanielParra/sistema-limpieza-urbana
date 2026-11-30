@@ -63,6 +63,7 @@ public sealed class ConfirmarReporteResponse
     public string NombreArchivo { get; set; } = string.Empty;
     public int TotalRegistrosGuardados { get; set; }
     public decimal TotalKgCalculado { get; set; }
+    public bool ReemplazoCargaPrevia { get; set; }
 }
 
 public sealed class CargaMensualDto
