@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Dapper;
 using LimpiezaUrbana.API.Data;
 using LimpiezaUrbana.API.DTOs;
@@ -10,10 +11,39 @@ public interface IEstadisticasService
     Task<EstadisticasResponse> ObtenerEstadisticasAsync(EstadisticasFiltroQuery filtro);
     Task<IEnumerable<CategoriaCatalogoDto>> ObtenerCategoriasAsync();
     Task<RegistrosPaginadosResponse> ListarRegistrosAsync(EstadisticasRegistrosQuery filtro, int limite, int offset);
+    Task<byte[]> ExportarRegistrosCsvAsync(EstadisticasRegistrosQuery filtro, int maxFilas = 50000);
 }
 
 public sealed class EstadisticasService : IEstadisticasService
 {
+    private const string RegistrosWhereSql = """
+        WHERE (CAST(@FechaInicio AS DATE) IS NULL OR r.fecha >= CAST(@FechaInicio AS DATE))
+          AND (CAST(@FechaFin AS DATE) IS NULL OR r.fecha <= CAST(@FechaFin AS DATE))
+          AND (CAST(@Mes AS INT) IS NULL OR EXTRACT(MONTH FROM r.fecha) = CAST(@Mes AS INT))
+          AND (CAST(@Anio AS INT) IS NULL OR EXTRACT(YEAR FROM r.fecha) = CAST(@Anio AS INT))
+          AND (CAST(@CategoriaIds AS INT[]) IS NULL OR r.categoria_id = ANY(CAST(@CategoriaIds AS INT[])))
+          AND (CAST(@NoCuadrilla AS SMALLINT) IS NULL OR cu.numero = CAST(@NoCuadrilla AS SMALLINT))
+          AND (
+              CAST(@TextoPattern AS TEXT) IS NULL
+              OR r.ubicacion ILIKE CAST(@TextoPattern AS TEXT) ESCAPE '\'
+              OR r.solicitado_raw ILIKE CAST(@TextoPattern AS TEXT) ESCAPE '\'
+              OR COALESCE(r.numero_oficio, '') ILIKE CAST(@TextoPattern AS TEXT) ESCAPE '\'
+              OR c.nombre ILIKE CAST(@TextoPattern AS TEXT) ESCAPE '\'
+              OR EXISTS (
+                  SELECT 1
+                  FROM registro_actividades ra
+                  INNER JOIN catalogo_actividades ca ON ca.id = ra.actividad_id
+                  WHERE ra.registro_id = r.id
+                    AND (
+                        ca.clave ILIKE CAST(@TextoPattern AS TEXT) ESCAPE '\'
+                        OR ca.nombre ILIKE CAST(@TextoPattern AS TEXT) ESCAPE '\'
+                    )
+              )
+              OR (CAST(@TextoNum AS SMALLINT) IS NOT NULL AND cu.numero = CAST(@TextoNum AS SMALLINT))
+              OR (CAST(@TextoLong AS BIGINT) IS NOT NULL AND r.id = CAST(@TextoLong AS BIGINT))
+          )
+        """;
+
     private readonly IDbConnectionFactory _db;
 
     public EstadisticasService(IDbConnectionFactory db)
@@ -80,47 +110,7 @@ public sealed class EstadisticasService : IEstadisticasService
         int limite,
         int offset)
     {
-        var baseParams = CrearParametrosFiltro(filtro);
-        var textoLimpio = string.IsNullOrWhiteSpace(filtro.Texto) ? null : filtro.Texto.Trim();
-        var textoPattern = textoLimpio is null ? null : $"%{EscaparLike(textoLimpio)}%";
-
-        short? textoNum = textoLimpio is not null &&
-                          short.TryParse(textoLimpio, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedShort)
-            ? parsedShort
-            : null;
-
-        long? textoLong = textoLimpio is not null &&
-                          long.TryParse(textoLimpio, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedLong)
-            ? parsedLong
-            : null;
-
-        const string whereSql = """
-            WHERE (CAST(@FechaInicio AS DATE) IS NULL OR r.fecha >= CAST(@FechaInicio AS DATE))
-              AND (CAST(@FechaFin AS DATE) IS NULL OR r.fecha <= CAST(@FechaFin AS DATE))
-              AND (CAST(@Mes AS INT) IS NULL OR EXTRACT(MONTH FROM r.fecha) = CAST(@Mes AS INT))
-              AND (CAST(@Anio AS INT) IS NULL OR EXTRACT(YEAR FROM r.fecha) = CAST(@Anio AS INT))
-              AND (CAST(@CategoriaIds AS INT[]) IS NULL OR r.categoria_id = ANY(CAST(@CategoriaIds AS INT[])))
-              AND (CAST(@NoCuadrilla AS SMALLINT) IS NULL OR cu.numero = CAST(@NoCuadrilla AS SMALLINT))
-              AND (
-                  CAST(@TextoPattern AS TEXT) IS NULL
-                  OR r.ubicacion ILIKE CAST(@TextoPattern AS TEXT) ESCAPE '\'
-                  OR r.solicitado_raw ILIKE CAST(@TextoPattern AS TEXT) ESCAPE '\'
-                  OR COALESCE(r.numero_oficio, '') ILIKE CAST(@TextoPattern AS TEXT) ESCAPE '\'
-                  OR c.nombre ILIKE CAST(@TextoPattern AS TEXT) ESCAPE '\'
-                  OR EXISTS (
-                      SELECT 1
-                      FROM registro_actividades ra
-                      INNER JOIN catalogo_actividades ca ON ca.id = ra.actividad_id
-                      WHERE ra.registro_id = r.id
-                        AND (
-                            ca.clave ILIKE CAST(@TextoPattern AS TEXT) ESCAPE '\'
-                            OR ca.nombre ILIKE CAST(@TextoPattern AS TEXT) ESCAPE '\'
-                        )
-                  )
-                  OR (CAST(@TextoNum AS SMALLINT) IS NOT NULL AND cu.numero = CAST(@TextoNum AS SMALLINT))
-                  OR (CAST(@TextoLong AS BIGINT) IS NOT NULL AND r.id = CAST(@TextoLong AS BIGINT))
-              )
-            """;
+        var queryParams = CrearParametrosRegistros(filtro, limite, offset);
 
         // Consulta consolidada en un solo viaje a BD (totales sin multiplicar por actividades + página actual)
         // Índices recomendados opcionales en Supabase para búsqueda/filtros:
@@ -137,7 +127,7 @@ public sealed class EstadisticasService : IEstadisticasService
             FROM registros_operativos r
             INNER JOIN categorias c ON c.id = r.categoria_id
             LEFT JOIN cuadrillas cu ON cu.id = r.cuadrilla_id
-            {whereSql};
+            {RegistrosWhereSql};
 
             WITH pagina AS (
                 SELECT
@@ -156,7 +146,7 @@ public sealed class EstadisticasService : IEstadisticasService
                 FROM registros_operativos r
                 INNER JOIN categorias c ON c.id = r.categoria_id
                 LEFT JOIN cuadrillas cu ON cu.id = r.cuadrilla_id
-                {whereSql}
+                {RegistrosWhereSql}
                 ORDER BY r.fecha DESC, r.id DESC
                 LIMIT @Limite
                 OFFSET @Offset
@@ -185,20 +175,7 @@ public sealed class EstadisticasService : IEstadisticasService
             """;
 
         using var conn = _db.CreateConnection();
-        using var multi = await conn.QueryMultipleAsync(batchSql, new
-        {
-            baseParams.FechaInicio,
-            baseParams.FechaFin,
-            baseParams.Mes,
-            baseParams.Anio,
-            baseParams.CategoriaIds,
-            filtro.NoCuadrilla,
-            TextoPattern = textoPattern,
-            TextoNum = textoNum,
-            TextoLong = textoLong,
-            Limite = limite,
-            Offset = offset
-        });
+        using var multi = await conn.QueryMultipleAsync(batchSql, queryParams);
 
         var totales = await multi.ReadSingleAsync<TotalesAcumuladosDto>();
         var rows = await multi.ReadAsync<RegistroRow>();
@@ -230,6 +207,144 @@ public sealed class EstadisticasService : IEstadisticasService
             Offset = offset,
             Totales = totales
         };
+    }
+
+    public async Task<byte[]> ExportarRegistrosCsvAsync(EstadisticasRegistrosQuery filtro, int maxFilas = 50000)
+    {
+        var limiteSeguro = Math.Clamp(maxFilas, 1, 50000);
+        var queryParams = CrearParametrosRegistros(filtro, limiteSeguro, 0);
+
+        const string sql = $"""
+            WITH filtrados AS (
+                SELECT
+                    r.id,
+                    r.carga_id,
+                    r.fecha::TIMESTAMP AS fecha_dt,
+                    cu.numero AS no_cuadrilla,
+                    r.ubicacion,
+                    r.solicitado_raw,
+                    r.numero_oficio,
+                    c.nombre AS categoria,
+                    r.ml,
+                    r.m2,
+                    r.m3,
+                    r.kg
+                FROM registros_operativos r
+                INNER JOIN categorias c ON c.id = r.categoria_id
+                LEFT JOIN cuadrillas cu ON cu.id = r.cuadrilla_id
+                {RegistrosWhereSql}
+                ORDER BY r.fecha DESC, r.id DESC
+                LIMIT @Limite
+            )
+            SELECT
+                f.id,
+                f.carga_id,
+                f.fecha_dt,
+                f.no_cuadrilla,
+                f.ubicacion,
+                f.solicitado_raw,
+                f.numero_oficio,
+                f.categoria,
+                COALESCE((
+                    SELECT STRING_AGG(ca.clave, ', ' ORDER BY ca.id)
+                    FROM registro_actividades ra
+                    INNER JOIN catalogo_actividades ca ON ca.id = ra.actividad_id
+                    WHERE ra.registro_id = f.id
+                ), '') AS actividades,
+                f.ml,
+                f.m2,
+                f.m3,
+                f.kg
+            FROM filtrados f
+            ORDER BY f.fecha_dt DESC, f.id DESC;
+            """;
+
+        using var conn = _db.CreateConnection();
+        var rows = await conn.QueryAsync<RegistroRow>(sql, queryParams);
+
+        var sb = new StringBuilder();
+        sb.AppendLine("ID,Carga,Fecha,Cuadrilla,Ubicación,Categoría,Folio / Oficio,Solicitó,Acciones,Barrido (ml),Área (m²),Volumen (m³),Peso (kg)");
+
+        foreach (var r in rows)
+        {
+            var fechaStr = DateOnly.FromDateTime(r.FechaDt).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var cuadrillaStr = r.NoCuadrilla.HasValue ? r.NoCuadrilla.Value.ToString(CultureInfo.InvariantCulture) : string.Empty;
+
+            sb.Append(r.Id.ToString(CultureInfo.InvariantCulture)).Append(',')
+              .Append(r.CargaId.ToString(CultureInfo.InvariantCulture)).Append(',')
+              .Append(fechaStr).Append(',')
+              .Append(cuadrillaStr).Append(',')
+              .Append(EscaparCsv(r.Ubicacion)).Append(',')
+              .Append(EscaparCsv(r.Categoria)).Append(',')
+              .Append(EscaparCsv(r.NumeroOficio)).Append(',')
+              .Append(EscaparCsv(r.SolicitadoRaw)).Append(',')
+              .Append(EscaparCsv(r.Actividades)).Append(',')
+              .Append(r.Ml.ToString("0.##", CultureInfo.InvariantCulture)).Append(',')
+              .Append(r.M2.ToString("0.##", CultureInfo.InvariantCulture)).Append(',')
+              .Append(r.M3.ToString("0.##", CultureInfo.InvariantCulture)).Append(',')
+              .Append(r.Kg.ToString("0.##", CultureInfo.InvariantCulture))
+              .AppendLine();
+        }
+
+        var bom = Encoding.UTF8.GetPreamble();
+        var body = Encoding.UTF8.GetBytes(sb.ToString());
+        var result = new byte[bom.Length + body.Length];
+        Buffer.BlockCopy(bom, 0, result, 0, bom.Length);
+        Buffer.BlockCopy(body, 0, result, bom.Length, body.Length);
+        return result;
+    }
+
+    private static object CrearParametrosRegistros(EstadisticasRegistrosQuery filtro, int limite, int offset)
+    {
+        var baseParams = CrearParametrosFiltro(filtro);
+        var textoLimpio = string.IsNullOrWhiteSpace(filtro.Texto) ? null : filtro.Texto.Trim();
+        var textoPattern = textoLimpio is null ? null : $"%{EscaparLike(textoLimpio)}%";
+
+        short? textoNum = textoLimpio is not null &&
+                          short.TryParse(textoLimpio, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedShort)
+            ? parsedShort
+            : null;
+
+        long? textoLong = textoLimpio is not null &&
+                          long.TryParse(textoLimpio, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedLong)
+            ? parsedLong
+            : null;
+
+        return new
+        {
+            baseParams.FechaInicio,
+            baseParams.FechaFin,
+            baseParams.Mes,
+            baseParams.Anio,
+            baseParams.CategoriaIds,
+            filtro.NoCuadrilla,
+            TextoPattern = textoPattern,
+            TextoNum = textoNum,
+            TextoLong = textoLong,
+            Limite = limite,
+            Offset = offset
+        };
+    }
+
+    private static string EscaparCsv(string? valor)
+    {
+        if (string.IsNullOrEmpty(valor))
+            return string.Empty;
+
+        var limpio = valor.Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ');
+
+        // Mitigar CSV Formula Injection en Excel
+        if (limpio.Length > 0 && limpio[0] is '=' or '+' or '-' or '@' or '\t')
+        {
+            limpio = "'" + limpio;
+        }
+
+        if (limpio.Contains(',') || limpio.Contains('"'))
+        {
+            return $"\"{limpio.Replace("\"", "\"\"")}\"";
+        }
+
+        return limpio;
     }
 
     private static string EscaparLike(string texto) =>

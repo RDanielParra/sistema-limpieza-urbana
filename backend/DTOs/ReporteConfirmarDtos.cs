@@ -43,6 +43,7 @@ public sealed class RegistroConfirmarDto
     public string? NumeroOficio { get; set; }
 
     [Required(ErrorMessage = "La categoría es obligatoria.")]
+    [MaxLength(100, ErrorMessage = "La categoría no puede exceder 100 caracteres.")]
     public string Categoria { get; set; } = string.Empty;
 
     [Range(0, double.MaxValue, ErrorMessage = "ml no puede ser negativo.")]
@@ -73,6 +74,21 @@ public sealed class CargaMensualDto
     public int Anio { get; set; }
     public string NombreArchivo { get; set; } = string.Empty;
     public int UsuarioId { get; set; }
+    public string UsuarioNombre { get; set; } = string.Empty;
     public DateTime FechaCarga { get; set; }
     public long TotalRegistros { get; set; }
+    public decimal TotalMl { get; set; }
+    public decimal TotalM2 { get; set; }
+    public decimal TotalM3 { get; set; }
+    public decimal TotalKg { get; set; }
+}
+
+public sealed class EliminarCargaResponse
+{
+    public int Id { get; set; }
+    public int Mes { get; set; }
+    public int Anio { get; set; }
+    public string NombreArchivo { get; set; } = string.Empty;
+    public long RegistrosEliminados { get; set; }
+    public string Mensaje { get; set; } = string.Empty;
 }
