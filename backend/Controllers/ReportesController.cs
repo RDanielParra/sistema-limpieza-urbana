@@ -103,6 +103,25 @@ public sealed class ReportesController : ControllerBase
         return Ok(cargas);
     }
 
+    [HttpDelete("cargas/{id:int}")]
+    [Authorize(Roles = "Capturador,Desarrollador")]
+    [EnableRateLimiting("reportes")]
+    public async Task<ActionResult<EliminarCargaResponse>> EliminarCarga(int id)
+    {
+        if (id <= 0)
+        {
+            return BadRequest(new { mensaje = "El identificador de la carga debe ser mayor a cero." });
+        }
+
+        var resultado = await _persistenceService.EliminarCargaAsync(id);
+        if (resultado is null)
+        {
+            return NotFound(new { mensaje = $"No se encontró la carga mensual #{id}." });
+        }
+
+        return Ok(resultado);
+    }
+
     private static bool TieneFirmaExcelValida(Stream stream, string extension)
     {
         if (!stream.CanSeek || stream.Length < 4)
