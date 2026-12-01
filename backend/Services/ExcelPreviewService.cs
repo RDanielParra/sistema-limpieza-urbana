@@ -558,7 +558,11 @@ public sealed class ExcelPreviewService : IExcelPreviewService
         if (index < 0 || index >= row.Table.Columns.Count)
             return string.Empty;
 
-        return row[index]?.ToString()?.Trim() ?? string.Empty;
+        var raw = row[index]?.ToString();
+        if (string.IsNullOrWhiteSpace(raw))
+            return string.Empty;
+
+        return Regex.Replace(raw, @"\s+", " ").Trim();
     }
 
     private static string Normalizar(string? texto)

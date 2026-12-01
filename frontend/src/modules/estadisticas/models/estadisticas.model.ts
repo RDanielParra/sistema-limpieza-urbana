@@ -274,6 +274,8 @@ export const ACTIVIDADES_CATALOGO = [
   { id: 5, clave: 'LE', nombre: 'Levantamiento de Escombro' },
   { id: 6, clave: 'LT', nombre: 'Levantamiento de Tierra' },
   { id: 7, clave: 'LR', nombre: 'Levantamiento de Rama' },
+  { id: 8, clave: 'LM', nombre: 'Lavado de Muros' },
+  { id: 9, clave: 'LA', nombre: 'Levantamiento de Árboles' },
 ] as const
 
 export const ACCIONES_CATALOGO = ACTIVIDADES_CATALOGO

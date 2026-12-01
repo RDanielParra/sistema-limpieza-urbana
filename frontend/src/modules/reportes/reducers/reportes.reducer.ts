@@ -150,12 +150,17 @@ export function reportesReducer(
     case 'TOGGLE_ACTIVITY': {
       if (!state.preview) return state
       const { idTemporal, code } = action.payload
+      const upperCode = code.toUpperCase()
       const nextRegistros = state.preview.registros.map((row) => {
         if (row.idTemporal !== idTemporal) return row
-        const exists = row.actividades.includes(code)
+        const exists = row.actividades.some(
+          (item) => item.trim().toUpperCase() === upperCode,
+        )
         const nextActividades = exists
-          ? row.actividades.filter((item) => item !== code)
-          : [...row.actividades, code]
+          ? row.actividades.filter(
+              (item) => item.trim().toUpperCase() !== upperCode,
+            )
+          : [...row.actividades, upperCode]
 
         return {
           ...row,
@@ -177,20 +182,34 @@ export function reportesReducer(
     case 'SET_CUSTOM_ACTIVITY': {
       if (!state.preview) return state
       const { idTemporal, customText } = action.payload
-      const trimmed = customText.trim()
+      const customParts = customText
+        .split(',')
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0)
 
       const nextRegistros = state.preview.registros.map((row) => {
         if (row.idTemporal !== idTemporal) return row
-        const standardOnly = row.actividades.filter((code) =>
-          STANDARD_CODES_SET.has(code),
-        )
-        const nextActividades = trimmed
-          ? [...standardOnly, trimmed]
-          : standardOnly
+        const standardOnly = row.actividades
+          .map((code) => code.trim())
+          .filter((code) => STANDARD_CODES_SET.has(code.toUpperCase()))
+          .map((code) => code.toUpperCase())
+
+        const merged = [...standardOnly]
+        for (const part of customParts) {
+          const upper = part.toUpperCase()
+          const normalized = STANDARD_CODES_SET.has(upper) ? upper : part
+          if (
+            !merged.some(
+              (existing) => existing.toUpperCase() === normalized.toUpperCase(),
+            )
+          ) {
+            merged.push(normalized)
+          }
+        }
 
         return {
           ...row,
-          actividades: nextActividades,
+          actividades: merged,
           editado: true,
         }
       })
