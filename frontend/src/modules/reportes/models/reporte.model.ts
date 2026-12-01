@@ -8,6 +8,8 @@ export const STANDARD_ACTIVITY_CODES = [
   { code: 'LE', label: 'Levantamiento de Escombro' },
   { code: 'LT', label: 'Levantamiento de Tierra' },
   { code: 'LR', label: 'Levantamiento de Rama' },
+  { code: 'LM', label: 'Lavado de Muros' },
+  { code: 'LA', label: 'Levantamiento de Árboles' },
 ] as const
 
 export type StandardActivityCode =

@@ -30,6 +30,8 @@ const LIGHT_THEME: ChartThemeColors = {
     '#872347',
     '#916d2b',
     '#4b4e57',
+    '#5c2d50',
+    '#6d7a47',
   ],
 }
 
@@ -54,6 +56,8 @@ const DARK_THEME: ChartThemeColors = {
     '#b23561',
     '#e6cc96',
     '#9a8c95',
+    '#a8759b',
+    '#9db06d',
   ],
 }
 

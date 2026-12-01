@@ -627,7 +627,7 @@ export function ReportesPreviewTable({
                 <th className="py-3 px-2.5 w-[116px]">Día / Fecha</th>
                 <th className="py-3 px-1.5 w-[56px] text-center">Cuad.</th>
                 <th className="py-3 px-2.5">Ubicación</th>
-                <th className="py-3 px-2 w-[212px] text-center">
+                <th className="py-3 px-2 w-[272px] text-center">
                   Actividades
                 </th>
                 <th className="py-3 px-2.5 w-[212px]">Solicitó y Categoría</th>
