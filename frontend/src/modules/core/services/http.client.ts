@@ -308,8 +308,141 @@ async function request<T>(
   }
 }
 
+export interface HttpBlobResponse {
+  blob: Blob
+  filename: string | null
+}
+
+function extractFilenameFromDisposition(header: string | null): string | null {
+  if (!header) return null
+
+  const utf8Match = header.match(/filename\*=UTF-8''([^;]+)/i)
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim().replace(/^"|"$/g, ''))
+    } catch {
+      return utf8Match[1].trim().replace(/^"|"$/g, '')
+    }
+  }
+
+  const plainMatch = header.match(/filename="?([^";]+)"?/i)
+  return plainMatch?.[1]?.trim() ?? null
+}
+
+async function requestBlob(
+  path: string,
+  options: Omit<HttpRequestOptions, 'method' | 'body'> = {},
+): Promise<HttpBlobResponse> {
+  const {
+    query,
+    headers: customHeaders,
+    signal: externalSignal,
+    timeoutMs = HTTP_TIMEOUT_MS,
+    skipAuth = false,
+    handleUnauthorized = true,
+  } = options
+
+  if (externalSignal?.aborted) {
+    throw new DOMException('Solicitud cancelada por el usuario.', 'AbortError')
+  }
+
+  const controller = new AbortController()
+  let timedOut = false
+  let abortedByUser = false
+
+  const onExternalAbort = () => {
+    abortedByUser = true
+    controller.abort()
+  }
+
+  externalSignal?.addEventListener('abort', onExternalAbort, { once: true })
+
+  const timeoutId =
+    timeoutMs > 0
+      ? window.setTimeout(() => {
+          timedOut = true
+          controller.abort()
+        }, timeoutMs)
+      : null
+
+  const headers = new Headers(customHeaders)
+  if (!skipAuth) {
+    const token = tokenProvider()
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`)
+    }
+  }
+
+  const url = buildUrl(path, query)
+
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      headers,
+      signal: controller.signal,
+    })
+
+    if (!response.ok) {
+      const payload = await parseResponseBody(response)
+      const backendMessage = extractBackendMessage(payload)
+      const message = backendMessage ?? getDefaultStatusMessage(response.status)
+
+      if (response.status === 401 && !skipAuth && handleUnauthorized) {
+        notifyUnauthorized(message)
+      }
+
+      throw new HttpError(message, {
+        status: response.status,
+        details: payload,
+      })
+    }
+
+    const blob = await response.blob()
+    const filename = extractFilenameFromDisposition(
+      response.headers.get('content-disposition'),
+    )
+    return { blob, filename }
+  } catch (err) {
+    if (err instanceof HttpError) {
+      throw err
+    }
+
+    if (abortedByUser || externalSignal?.aborted) {
+      throw new DOMException('Solicitud cancelada por el usuario.', 'AbortError')
+    }
+
+    if (timedOut) {
+      throw new HttpError(
+        'El servidor tardó demasiado en responder. Si estuvo inactivo, puede tardar hasta 60 segundos en iniciar; intenta nuevamente.',
+        { status: 0, isTimeout: true },
+      )
+    }
+
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err
+    }
+
+    throw new HttpError(
+      'No se pudo conectar con el servidor. Verifica tu conexión a internet o intenta nuevamente en unos segundos.',
+      { status: 0, isNetworkError: true, details: err },
+    )
+  } finally {
+    if (timeoutId !== null) {
+      window.clearTimeout(timeoutId)
+    }
+    externalSignal?.removeEventListener('abort', onExternalAbort)
+  }
+}
+
 export const httpClient = {
   request,
+
+  getBlob(
+    path: string,
+    options?: Omit<HttpRequestOptions, 'method' | 'body'>,
+  ): Promise<HttpBlobResponse> {
+    return requestBlob(path, options)
+  },
 
   get<T>(
     path: string,
