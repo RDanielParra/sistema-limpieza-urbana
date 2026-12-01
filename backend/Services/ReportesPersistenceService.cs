@@ -125,7 +125,9 @@ public sealed class ReportesPersistenceService : IReportesPersistenceService
                 var kgCalculado = item.M3 > 0 ? Math.Round(item.M3 * _factorKgPorM3, 2) : 0m;
                 totalKg += kgCalculado;
 
-                fechas[i] = item.Fecha.ToDateTime(TimeOnly.MinValue);
+                var fechaNormalizada = NormalizarFechaAlPeriodo(item.Fecha, anioFinal, mesFinal);
+
+                fechas[i] = fechaNormalizada.ToDateTime(TimeOnly.MinValue);
                 cuadrillaIds[i] = item.NoCuadrilla.HasValue && cuadrillasMap.TryGetValue(item.NoCuadrilla.Value, out var cId)
                     ? cId
                     : null;
@@ -255,5 +257,16 @@ public sealed class ReportesPersistenceService : IReportesPersistenceService
 
         using var conn = _db.CreateConnection();
         return await conn.QueryAsync<CargaMensualDto>(sql);
+    }
+
+    private static DateOnly NormalizarFechaAlPeriodo(DateOnly fecha, int anio, int mes)
+    {
+        if (fecha.Year == anio && fecha.Month == mes)
+        {
+            return fecha;
+        }
+
+        var diaValido = Math.Min(fecha.Day, DateTime.DaysInMonth(anio, mes));
+        return new DateOnly(anio, mes, diaValido);
     }
 }

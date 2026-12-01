@@ -48,9 +48,19 @@ public sealed class ExcelPreviewService : IExcelPreviewService
             }
         });
 
-        var (anioLibro, mesLibro) = DetectarAnioMesLibro(dataSet);
+        var (anioLibro, mesLibro) = DetectarAnioMesLibro(dataSet, nombreArchivo);
         response.Mes = mesLibro;
         response.Anio = anioLibro;
+
+        var (anioArchivo, mesArchivo) = ExtraerAnioMesDeNombreArchivo(nombreArchivo);
+        if (anioLibro.HasValue && mesLibro.HasValue &&
+            ((anioArchivo.HasValue && anioArchivo.Value != anioLibro.Value) ||
+             (mesArchivo.HasValue && mesArchivo.Value != mesLibro.Value)))
+        {
+            var periodoArchivo = $"{(mesArchivo.HasValue ? $"{mesArchivo.Value:D2}" : "??")}/{(anioArchivo.HasValue ? $"{anioArchivo.Value:D4}" : "????")}";
+            response.Advertencias.Add(
+                $"El nombre del archivo sugiere {periodoArchivo}, pero las hojas indican {mesLibro.Value:D2}/{anioLibro.Value:D4}. Verifica el mes y año antes de confirmar.");
+        }
 
         foreach (DataTable table in dataSet.Tables)
         {
@@ -69,8 +79,26 @@ public sealed class ExcelPreviewService : IExcelPreviewService
 
             response.TotalHojasLeidas++;
             var columnas = MapearColumnas(table, headerRowIndex);
-            var fechaHoja = ExtraerFechaDeHoja(table, headerRowIndex)
-                ?? ConstruirFechaDesdeLibro(anioLibro, mesLibro, diaHoja);
+            var fechaCelda = ExtraerFechaDeHoja(table, headerRowIndex);
+            DateOnly? fechaHoja;
+            if (anioLibro.HasValue && mesLibro.HasValue)
+            {
+                if (fechaCelda.HasValue &&
+                    (fechaCelda.Value.Year != anioLibro.Value || fechaCelda.Value.Month != mesLibro.Value))
+                {
+                    fechaHoja = ConstruirFechaDesdeLibro(anioLibro, mesLibro, diaHoja);
+                    response.Advertencias.Add(
+                        $"Hoja '{table.TableName}': la fecha interna ({fechaCelda.Value:yyyy-MM-dd}) no coincidía con el periodo del libro ({anioLibro.Value:D4}-{mesLibro.Value:D2}) y se ajustó a {fechaHoja:yyyy-MM-dd}.");
+                }
+                else
+                {
+                    fechaHoja = fechaCelda ?? ConstruirFechaDesdeLibro(anioLibro, mesLibro, diaHoja);
+                }
+            }
+            else
+            {
+                fechaHoja = fechaCelda;
+            }
 
             var dataStartRow = columnas.SubHeaderRows > 0
                 ? headerRowIndex + columnas.SubHeaderRows + 1
@@ -250,11 +278,13 @@ public sealed class ExcelPreviewService : IExcelPreviewService
         return map;
     }
 
-    private static (int? Anio, int? Mes) DetectarAnioMesLibro(DataSet dataSet)
+    private static (int? Anio, int? Mes) DetectarAnioMesLibro(DataSet dataSet, string nombreArchivo)
     {
+        var conteoPeriodos = new Dictionary<(int Anio, int Mes), int>();
+
         foreach (DataTable table in dataSet.Tables)
         {
-            if (!int.TryParse(table.TableName.Trim(), out _))
+            if (!int.TryParse(table.TableName.Trim(), out var dia) || dia is < 1 or > 31)
                 continue;
 
             var headerIdx = EncontrarFilaEncabezados(table);
@@ -263,11 +293,51 @@ public sealed class ExcelPreviewService : IExcelPreviewService
             var fecha = ExtraerFechaDeHoja(table, headerIdx);
             if (fecha.HasValue)
             {
-                return (fecha.Value.Year, fecha.Value.Month);
+                var key = (fecha.Value.Year, fecha.Value.Month);
+                conteoPeriodos[key] = conteoPeriodos.GetValueOrDefault(key) + 1;
             }
         }
 
-        return (null, null);
+        if (conteoPeriodos.Count > 0)
+        {
+            var dominante = conteoPeriodos
+                .OrderByDescending(kv => kv.Value)
+                .ThenByDescending(kv => kv.Key.Anio)
+                .ThenByDescending(kv => kv.Key.Mes)
+                .First()
+                .Key;
+
+            return (dominante.Anio, dominante.Mes);
+        }
+
+        return ExtraerAnioMesDeNombreArchivo(nombreArchivo);
+    }
+
+    private static (int? Anio, int? Mes) ExtraerAnioMesDeNombreArchivo(string nombreArchivo)
+    {
+        if (string.IsNullOrWhiteSpace(nombreArchivo))
+            return (null, null);
+
+        var baseName = Normalizar(Path.GetFileNameWithoutExtension(nombreArchivo));
+        int? anio = null;
+        int? mes = null;
+
+        var yearMatch = Regex.Match(baseName, @"\b(20\d{2})\b");
+        if (yearMatch.Success && int.TryParse(yearMatch.Groups[1].Value, out var parsedYear) && parsedYear is >= 2020 and <= 2100)
+        {
+            anio = parsedYear;
+        }
+
+        foreach (var (nombreMes, numeroMes) in MesesEs)
+        {
+            if (Regex.IsMatch(baseName, $@"\b{nombreMes}\b", RegexOptions.IgnoreCase))
+            {
+                mes = numeroMes;
+                break;
+            }
+        }
+
+        return (anio, mes);
     }
 
     private static DateOnly? ExtraerFechaDeHoja(DataTable table, int headerRowIndex)
@@ -308,10 +378,8 @@ public sealed class ExcelPreviewService : IExcelPreviewService
         if (!anio.HasValue || !mes.HasValue)
             return null;
 
-        if (dia < 1 || dia > DateTime.DaysInMonth(anio.Value, mes.Value))
-            return null;
-
-        return new DateOnly(anio.Value, mes.Value, dia);
+        var diaValido = Math.Clamp(dia, 1, DateTime.DaysInMonth(anio.Value, mes.Value));
+        return new DateOnly(anio.Value, mes.Value, diaValido);
     }
 
     private static string? ExtraerNumeroOficio(string solicitado)
