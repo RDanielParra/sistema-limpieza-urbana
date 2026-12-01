@@ -42,6 +42,9 @@ export const API_ENDPOINTS = {
     CATEGORIAS: '/estadisticas/categorias',
     REGISTROS: '/estadisticas/registros',
     EXPORTAR: '/estadisticas/exportar',
+    EXPORTAR_EXCEL: '/estadisticas/exportar/excel',
+    EXPORTAR_COMPARATIVA_EXCEL: '/estadisticas/exportar/comparativa-excel',
+    EXPORTAR_BUSCADOR_EXCEL: '/estadisticas/exportar/buscador-excel',
   },
 } as const
 

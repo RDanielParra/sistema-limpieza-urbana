@@ -2,7 +2,6 @@ import {
   AlertCircle,
   BarChart3,
   Clock,
-  Download,
   FileSpreadsheet,
   GitCompareArrows,
   Loader2,
@@ -17,7 +16,6 @@ import { EstadisticasProvider } from '../context/EstadisticasProvider'
 import { useEstadisticasController } from '../hooks/useEstadisticasController'
 import { getMetricaConfig } from '../models/estadisticas.model'
 import { estadisticasService } from '../services/estadisticas.service'
-import { exportResumenEstadisticasCsv } from '../utils/exportEstadisticas'
 import { EstadisticasActividadChart } from './EstadisticasActividadChart'
 import { EstadisticasBuscadorPanel } from './EstadisticasBuscadorPanel'
 import { EstadisticasCategoriaChart } from './EstadisticasCategoriaChart'
@@ -42,7 +40,7 @@ const DASHBOARD_TABS: readonly {
 function EstadisticasDashboardContent() {
   const { state, refreshDashboard, clearErrors } = useEstadisticasController()
   const [viewMode, setViewMode] = useState<DashboardViewMode>('general')
-  const [isExportingCsv, setIsExportingCsv] = useState(false)
+  const [isExportingExcel, setIsExportingExcel] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
 
   const {
@@ -54,25 +52,22 @@ function EstadisticasDashboardContent() {
   const activeError = exportError ?? state.errorDashboard ?? state.errorRegistros
   const metricaConfig = getMetricaConfig(state.metricaActiva)
 
-  const handleExportResumenCsv = () => {
-    if (!state.estadisticas) return
+  const handleExportExcel = async () => {
     setExportError(null)
-    exportResumenEstadisticasCsv(state.estadisticas, state.filtros)
-  }
-
-  const handleExportDetalleCsv = async () => {
-    setExportError(null)
-    setIsExportingCsv(true)
+    setIsExportingExcel(true)
     try {
-      await estadisticasService.exportarRegistrosCsv(state.filtros)
+      await estadisticasService.exportarResumenExcel(
+        state.filtros,
+        state.metricaActiva,
+      )
     } catch (err: unknown) {
       setExportError(
         err instanceof Error
           ? err.message
-          : 'No se pudo exportar el archivo CSV de registros.',
+          : 'No se pudo generar el archivo de Excel.',
       )
     } finally {
-      setIsExportingCsv(false)
+      setIsExportingExcel(false)
     }
   }
 
@@ -115,32 +110,23 @@ function EstadisticasDashboardContent() {
 
               <button
                 type="button"
-                disabled={state.isLoadingDashboard || !state.estadisticas}
-                onClick={handleExportResumenCsv}
-                title="Descargar resumen ejecutivo (KPIs, categorías, actividades y serie mensual) en CSV para Excel"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated hover:border-dorado-500 text-gris-800 dark:text-dark-text hover:text-guindo-900 dark:hover:text-dorado-300 px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
-              >
-                <FileSpreadsheet className="h-3.5 w-3.5" />
-                <span>Resumen CSV</span>
-              </button>
-
-              <button
-                type="button"
                 disabled={
                   state.isLoadingDashboard ||
-                  isExportingCsv ||
+                  isExportingExcel ||
                   (state.estadisticas?.totales.totalRegistros ?? 0) === 0
                 }
-                onClick={() => void handleExportDetalleCsv()}
-                title="Descargar todos los registros filtrados en CSV compatible con Excel"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-dorado-500/55 bg-dorado-100/55 dark:bg-dorado-500/15 hover:bg-dorado-100 dark:hover:bg-dorado-500/25 text-dorado-700 dark:text-dorado-300 px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                onClick={() => void handleExportExcel()}
+                title="Descargar libro de Excel (.xlsx) con resumen, gráficas nativas, evolución temporal y detalle de registros"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-dorado-500/55 bg-dorado-100/55 dark:bg-dorado-500/15 hover:bg-dorado-100 dark:hover:bg-dorado-500/25 text-dorado-700 dark:text-dorado-300 px-3.5 py-2 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
               >
-                {isExportingCsv ? (
+                {isExportingExcel ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <Download className="h-3.5 w-3.5" />
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
                 )}
-                <span>{isExportingCsv ? 'Exportando...' : 'Detalle CSV'}</span>
+                <span>
+                  {isExportingExcel ? 'Generando Excel...' : 'Exportar Excel'}
+                </span>
               </button>
 
               <button
