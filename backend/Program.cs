@@ -101,6 +101,7 @@ builder.Services.AddScoped<IJwtService, JwtService>();
 builder.Services.AddScoped<IExcelPreviewService, ExcelPreviewService>();
 builder.Services.AddScoped<IReportesPersistenceService, ReportesPersistenceService>();
 builder.Services.AddScoped<IEstadisticasService, EstadisticasService>();
+builder.Services.AddScoped<IEstadisticasExcelService, EstadisticasExcelService>();
 
 var jwtKey = builder.Configuration["Jwt:Key"]
     ?? throw new InvalidOperationException("No se encontró 'Jwt:Key' en la configuración.");

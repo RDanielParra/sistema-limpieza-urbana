@@ -11,6 +11,7 @@ public interface IEstadisticasService
     Task<EstadisticasResponse> ObtenerEstadisticasAsync(EstadisticasFiltroQuery filtro);
     Task<IEnumerable<CategoriaCatalogoDto>> ObtenerCategoriasAsync();
     Task<RegistrosPaginadosResponse> ListarRegistrosAsync(EstadisticasRegistrosQuery filtro, int limite, int offset);
+    Task<List<RegistroOperativoConsultaDto>> ObtenerRegistrosParaExportarAsync(EstadisticasRegistrosQuery filtro, int maxFilas = 50000);
     Task<byte[]> ExportarRegistrosCsvAsync(EstadisticasRegistrosQuery filtro, int maxFilas = 50000);
 }
 
@@ -209,7 +210,9 @@ public sealed class EstadisticasService : IEstadisticasService
         };
     }
 
-    public async Task<byte[]> ExportarRegistrosCsvAsync(EstadisticasRegistrosQuery filtro, int maxFilas = 50000)
+    public async Task<List<RegistroOperativoConsultaDto>> ObtenerRegistrosParaExportarAsync(
+        EstadisticasRegistrosQuery filtro,
+        int maxFilas = 50000)
     {
         var limiteSeguro = Math.Clamp(maxFilas, 1, 50000);
         var queryParams = CrearParametrosRegistros(filtro, limiteSeguro, 0);
@@ -262,13 +265,38 @@ public sealed class EstadisticasService : IEstadisticasService
         using var conn = _db.CreateConnection();
         var rows = await conn.QueryAsync<RegistroRow>(sql, queryParams);
 
+        return rows.Select(r => new RegistroOperativoConsultaDto
+        {
+            Id = r.Id,
+            CargaId = r.CargaId,
+            Fecha = DateOnly.FromDateTime(r.FechaDt),
+            NoCuadrilla = r.NoCuadrilla,
+            Ubicacion = r.Ubicacion,
+            SolicitadoRaw = r.SolicitadoRaw,
+            NumeroOficio = r.NumeroOficio,
+            Categoria = r.Categoria,
+            Actividades = string.IsNullOrWhiteSpace(r.Actividades)
+                ? new List<string>()
+                : r.Actividades.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList(),
+            Ml = r.Ml,
+            M2 = r.M2,
+            M3 = r.M3,
+            Kg = r.Kg
+        }).ToList();
+    }
+
+    public async Task<byte[]> ExportarRegistrosCsvAsync(EstadisticasRegistrosQuery filtro, int maxFilas = 50000)
+    {
+        var items = await ObtenerRegistrosParaExportarAsync(filtro, maxFilas);
+
         var sb = new StringBuilder();
         sb.AppendLine("ID,Carga,Fecha,Cuadrilla,Ubicación,Categoría,Folio / Oficio,Solicitó,Acciones,Barrido (ml),Área (m²),Volumen (m³),Peso (kg)");
 
-        foreach (var r in rows)
+        foreach (var r in items)
         {
-            var fechaStr = DateOnly.FromDateTime(r.FechaDt).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var fechaStr = r.Fecha.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             var cuadrillaStr = r.NoCuadrilla.HasValue ? r.NoCuadrilla.Value.ToString(CultureInfo.InvariantCulture) : string.Empty;
+            var actividadesStr = string.Join(", ", r.Actividades);
 
             sb.Append(r.Id.ToString(CultureInfo.InvariantCulture)).Append(',')
               .Append(r.CargaId.ToString(CultureInfo.InvariantCulture)).Append(',')
@@ -278,7 +306,7 @@ public sealed class EstadisticasService : IEstadisticasService
               .Append(EscaparCsv(r.Categoria)).Append(',')
               .Append(EscaparCsv(r.NumeroOficio)).Append(',')
               .Append(EscaparCsv(r.SolicitadoRaw)).Append(',')
-              .Append(EscaparCsv(r.Actividades)).Append(',')
+              .Append(EscaparCsv(actividadesStr)).Append(',')
               .Append(r.Ml.ToString("0.##", CultureInfo.InvariantCulture)).Append(',')
               .Append(r.M2.ToString("0.##", CultureInfo.InvariantCulture)).Append(',')
               .Append(r.M3.ToString("0.##", CultureInfo.InvariantCulture)).Append(',')
