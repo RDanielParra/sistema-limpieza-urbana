@@ -19,7 +19,9 @@ const TEXT_COMMIT_DELAY_MS = 220
 const NUMBER_COMMIT_DELAY_MS = 180
 
 function getCustomActivityText(actividades: readonly string[]): string {
-  return actividades.filter((code) => !STANDARD_CODE_SET.has(code)).join(', ')
+  return actividades
+    .filter((code) => !STANDARD_CODE_SET.has(code.trim().toUpperCase()))
+    .join(', ')
 }
 
 function getCategoryStyle(categoria: string): string {
@@ -317,7 +319,9 @@ function ReportesPreviewMobileCardComponent({
 
         <div className="flex flex-wrap gap-1.5">
           {STANDARD_ACTIVITY_CODES.map((act) => {
-            const checked = row.actividades.includes(act.code)
+            const checked = row.actividades.some(
+              (item) => item.trim().toUpperCase() === act.code,
+            )
             return (
               <button
                 key={act.code}
