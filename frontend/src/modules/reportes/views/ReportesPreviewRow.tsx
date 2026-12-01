@@ -375,6 +375,15 @@ function ReportesPreviewRowComponent({
                   {cat}
                 </option>
               ))}
+              {!(REPORT_CATEGORIES as readonly string[]).includes(row.categoria) &&
+                row.categoria && (
+                  <option
+                    value={row.categoria}
+                    className="bg-blanco dark:bg-dark-surface text-gris-900 dark:text-dark-text"
+                  >
+                    {row.categoria}
+                  </option>
+                )}
             </select>
 
             <input
