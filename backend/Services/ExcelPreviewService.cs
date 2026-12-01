@@ -132,12 +132,21 @@ public sealed class ExcelPreviewService : IExcelPreviewService
 
                     if (EstaMarcadaActividad(valor))
                     {
-                        actividades.Add(codigoActividad);
+                        if (!actividades.Contains(codigoActividad, StringComparer.OrdinalIgnoreCase))
+                        {
+                            actividades.Add(codigoActividad);
+                        }
                     }
-                    else if (!actividades.Contains(valor, StringComparer.OrdinalIgnoreCase))
+                    else
                     {
-                        // Texto personalizado en celdas combinadas de actividades (ej. "Animal Muerto", "Cacharros")
-                        actividades.Add(valor);
+                        // Texto personalizado en celdas combinadas de actividades (ej. "Animal Muerto", "Cacharros" o claves separadas por coma)
+                        foreach (var parte in valor.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            if (!actividades.Contains(parte, StringComparer.OrdinalIgnoreCase))
+                            {
+                                actividades.Add(parte);
+                            }
+                        }
                     }
                 }
 
