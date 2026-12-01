@@ -2,7 +2,11 @@ import {
   AlertCircle,
   BarChart3,
   Clock,
+  Download,
+  FileSpreadsheet,
   GitCompareArrows,
+  Loader2,
+  Printer,
   RefreshCw,
   Search,
   X,
@@ -12,6 +16,8 @@ import { useSlidingIndicator } from '../../core/hooks/useSlidingIndicator'
 import { EstadisticasProvider } from '../context/EstadisticasProvider'
 import { useEstadisticasController } from '../hooks/useEstadisticasController'
 import { getMetricaConfig } from '../models/estadisticas.model'
+import { estadisticasService } from '../services/estadisticas.service'
+import { exportResumenEstadisticasCsv } from '../utils/exportEstadisticas'
 import { EstadisticasActividadChart } from './EstadisticasActividadChart'
 import { EstadisticasBuscadorPanel } from './EstadisticasBuscadorPanel'
 import { EstadisticasCategoriaChart } from './EstadisticasCategoriaChart'
@@ -36,6 +42,8 @@ const DASHBOARD_TABS: readonly {
 function EstadisticasDashboardContent() {
   const { state, refreshDashboard, clearErrors } = useEstadisticasController()
   const [viewMode, setViewMode] = useState<DashboardViewMode>('general')
+  const [isExportingCsv, setIsExportingCsv] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
 
   const {
     containerRef: viewTabsRef,
@@ -43,8 +51,35 @@ function EstadisticasDashboardContent() {
     metrics: viewIndicator,
   } = useSlidingIndicator<DashboardViewMode>(viewMode)
 
-  const activeError = state.errorDashboard ?? state.errorRegistros
+  const activeError = exportError ?? state.errorDashboard ?? state.errorRegistros
   const metricaConfig = getMetricaConfig(state.metricaActiva)
+
+  const handleExportResumenCsv = () => {
+    if (!state.estadisticas) return
+    setExportError(null)
+    exportResumenEstadisticasCsv(state.estadisticas, state.filtros)
+  }
+
+  const handleExportDetalleCsv = async () => {
+    setExportError(null)
+    setIsExportingCsv(true)
+    try {
+      await estadisticasService.exportarRegistrosCsv(state.filtros)
+    } catch (err: unknown) {
+      setExportError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo exportar el archivo CSV de registros.',
+      )
+    } finally {
+      setIsExportingCsv(false)
+    }
+  }
+
+  const handleClearErrors = () => {
+    setExportError(null)
+    clearErrors()
+  }
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -70,13 +105,54 @@ function EstadisticasDashboardContent() {
           </div>
 
           {viewMode === 'general' && (
-            <div className="flex items-center justify-between sm:justify-end gap-2.5 flex-wrap shrink-0 pt-1 lg:pt-0">
+            <div className="no-print flex items-center justify-between sm:justify-end gap-2 flex-wrap shrink-0 pt-1 lg:pt-0">
               {state.ultimaActualizacion && (
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-gris-500 dark:text-dark-muted tabular-nums">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-gris-500 dark:text-dark-muted tabular-nums mr-1">
                   <Clock className="h-3.5 w-3.5 text-dorado-700 dark:text-dorado-300" />
                   <span>Actualizado {state.ultimaActualizacion}</span>
                 </span>
               )}
+
+              <button
+                type="button"
+                disabled={state.isLoadingDashboard || !state.estadisticas}
+                onClick={handleExportResumenCsv}
+                title="Descargar resumen ejecutivo (KPIs, categorías, actividades y serie mensual) en CSV para Excel"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated hover:border-dorado-500 text-gris-800 dark:text-dark-text hover:text-guindo-900 dark:hover:text-dorado-300 px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+                <span>Resumen CSV</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={
+                  state.isLoadingDashboard ||
+                  isExportingCsv ||
+                  (state.estadisticas?.totales.totalRegistros ?? 0) === 0
+                }
+                onClick={() => void handleExportDetalleCsv()}
+                title="Descargar todos los registros filtrados en CSV compatible con Excel"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-dorado-500/55 bg-dorado-100/55 dark:bg-dorado-500/15 hover:bg-dorado-100 dark:hover:bg-dorado-500/25 text-dorado-700 dark:text-dorado-300 px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {isExportingCsv ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
+                <span>{isExportingCsv ? 'Exportando...' : 'Detalle CSV'}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={state.isLoadingDashboard || !state.estadisticas}
+                onClick={() => window.print()}
+                title="Imprimir o guardar este reporte como PDF"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated hover:border-dorado-500 text-gris-800 dark:text-dark-text hover:text-guindo-900 dark:hover:text-dorado-300 px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">PDF</span>
+              </button>
 
               <button
                 type="button"
@@ -95,7 +171,7 @@ function EstadisticasDashboardContent() {
           )}
         </div>
 
-        <div className="px-3 sm:px-6 py-2.5 border-t border-gris-300/80 dark:border-dark-border bg-gris-100/75 dark:bg-dark-canvas/45 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 sm:gap-3">
+        <div className="no-print px-3 sm:px-6 py-2.5 border-t border-gris-300/80 dark:border-dark-border bg-gris-100/75 dark:bg-dark-canvas/45 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 sm:gap-3">
           <div
             ref={viewTabsRef}
             role="tablist"
@@ -165,7 +241,7 @@ function EstadisticasDashboardContent() {
           </span>
           <button
             type="button"
-            onClick={clearErrors}
+            onClick={handleClearErrors}
             aria-label="Cerrar error"
             className="p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
           >

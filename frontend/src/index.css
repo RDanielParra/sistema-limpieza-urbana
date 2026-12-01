@@ -139,3 +139,22 @@
     animation: none;
   }
 }
+
+@media print {
+  header,
+  .no-print {
+    display: none !important;
+  }
+
+  body,
+  #root {
+    background: #ffffff !important;
+    color: #18191c !important;
+  }
+
+  section,
+  article {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+}

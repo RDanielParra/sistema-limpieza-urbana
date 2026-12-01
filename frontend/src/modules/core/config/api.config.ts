@@ -35,11 +35,13 @@ export const API_ENDPOINTS = {
     PREVISUALIZAR: '/reportes/previsualizar',
     CONFIRMAR: '/reportes/confirmar',
     CARGAS: '/reportes/cargas',
+    CARGA_BY_ID: (id: number) => `/reportes/cargas/${id}`,
   },
   ESTADISTICAS: {
     BASE: '/estadisticas',
     CATEGORIAS: '/estadisticas/categorias',
     REGISTROS: '/estadisticas/registros',
+    EXPORTAR: '/estadisticas/exportar',
   },
 } as const
 

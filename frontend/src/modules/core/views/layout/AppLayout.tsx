@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Database,
   FileSpreadsheet,
   LogOut,
   Users,
@@ -17,6 +18,8 @@ function renderModuleIcon(moduleKey: ModuleKey) {
   switch (moduleKey) {
     case MODULE_KEYS.REPORTES:
       return <FileSpreadsheet className="h-4 w-4" />
+    case MODULE_KEYS.CARGAS:
+      return <Database className="h-4 w-4" />
     case MODULE_KEYS.ESTADISTICAS:
       return <BarChart3 className="h-4 w-4" />
     case MODULE_KEYS.USUARIOS:
@@ -28,6 +31,8 @@ function getMobileModuleLabel(moduleKey: ModuleKey, fallback: string): string {
   switch (moduleKey) {
     case MODULE_KEYS.REPORTES:
       return 'Reportes'
+    case MODULE_KEYS.CARGAS:
+      return 'Cargas'
     case MODULE_KEYS.ESTADISTICAS:
       return 'Estadísticas'
     case MODULE_KEYS.USUARIOS:

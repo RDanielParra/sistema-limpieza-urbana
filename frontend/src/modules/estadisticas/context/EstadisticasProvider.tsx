@@ -66,7 +66,11 @@ export function EstadisticasProvider({ children }: EstadisticasProviderProps) {
   }, [state.tamanoPagina])
 
   const loadDashboardData = useCallback(
-    async (filtros: EstadisticasFiltroQuery, tamanoPagina: number) => {
+    async (
+      filtros: EstadisticasFiltroQuery,
+      tamanoPagina: number,
+      refreshDisponibilidad = false,
+    ) => {
       dashboardAbortRef.current?.abort()
       registrosAbortRef.current?.abort()
 
@@ -76,20 +80,29 @@ export function EstadisticasProvider({ children }: EstadisticasProviderProps) {
       dispatch({ type: 'FETCH_DASHBOARD_START' })
 
       try {
-        const [estadisticas, registros] = await Promise.all([
-          estadisticasService.obtenerEstadisticas(filtros, {
-            signal: controller.signal,
-          }),
-          estadisticasService.listarRegistros(filtros, tamanoPagina, 0, {
-            signal: controller.signal,
-          }),
-        ])
+        const hasActiveFilters = countActiveFilters(filtros) > 0
+        const [estadisticas, registros, estadisticasGlobales] =
+          await Promise.all([
+            estadisticasService.obtenerEstadisticas(filtros, {
+              signal: controller.signal,
+            }),
+            estadisticasService.listarRegistros(filtros, tamanoPagina, 0, {
+              signal: controller.signal,
+            }),
+            refreshDisponibilidad && hasActiveFilters
+              ? estadisticasService.obtenerEstadisticas(
+                  {},
+                  { signal: controller.signal },
+                )
+              : Promise.resolve(null),
+          ])
 
         if (controller.signal.aborted) return
 
-        const disponibilidad =
-          countActiveFilters(filtros) === 0
-            ? buildDisponibilidadTemporal(estadisticas)
+        const disponibilidad = !hasActiveFilters
+          ? buildDisponibilidadTemporal(estadisticas)
+          : estadisticasGlobales
+            ? buildDisponibilidadTemporal(estadisticasGlobales)
             : undefined
 
         dispatch({
@@ -190,7 +203,11 @@ export function EstadisticasProvider({ children }: EstadisticasProviderProps) {
 
   const refreshDashboard = useCallback(async () => {
     clearFilterDebounce()
-    await loadDashboardData(latestFiltrosRef.current, latestPageSizeRef.current)
+    await loadDashboardData(
+      latestFiltrosRef.current,
+      latestPageSizeRef.current,
+      true,
+    )
   }, [clearFilterDebounce, loadDashboardData])
 
   const scrollToRegistros = useCallback(() => {

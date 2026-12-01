@@ -50,11 +50,11 @@ function getRoleBadgeClass(rol: UserRole): string {
 function getRoleAccessSummary(rol: UserRole): string {
   switch (rol) {
     case USER_ROLES.DESARROLLADOR:
-      return 'Capturar Reportes · Estadísticas · Usuarios'
+      return 'Reportes · Cargas Mensuales · Estadísticas · Usuarios'
     case USER_ROLES.COORDINADOR:
       return 'Estadísticas'
     case USER_ROLES.CAPTURADOR:
-      return 'Capturar Reportes'
+      return 'Capturar Reportes · Cargas Mensuales'
   }
 }
 

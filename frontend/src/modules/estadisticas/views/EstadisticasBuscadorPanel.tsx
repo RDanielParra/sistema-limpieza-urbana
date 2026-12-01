@@ -2,6 +2,7 @@ import {
   AlertCircle,
   ChevronLeft,
   ChevronRight,
+  Download,
   FileText,
   Loader2,
   MapPin,
@@ -11,7 +12,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { useMemo, useRef } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useEstadisticasBuscador } from '../hooks/useEstadisticasBuscador'
 import { useEstadisticasController } from '../hooks/useEstadisticasController'
 import {
@@ -20,6 +21,7 @@ import {
   formatNumberEs,
   PAGE_SIZE_OPTIONS,
 } from '../models/estadisticas.model'
+import { estadisticasService } from '../services/estadisticas.service'
 import { getCategoryBadgeClasses } from './chartTheme'
 import { EstadisticasDatePicker } from './EstadisticasDatePicker'
 
@@ -71,6 +73,24 @@ export function EstadisticasBuscadorPanel() {
   } = useEstadisticasBuscador()
 
   const resultsTopRef = useRef<HTMLElement>(null)
+  const [isExporting, setIsExporting] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
+
+  const handleExportResultados = async () => {
+    setExportError(null)
+    setIsExporting(true)
+    try {
+      await estadisticasService.exportarRegistrosCsv(query)
+    } catch (err: unknown) {
+      setExportError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo exportar los resultados a CSV.',
+      )
+    } finally {
+      setIsExporting(false)
+    }
+  }
 
   const pageNumbers = useMemo(
     () => buildPageNumbers(paginaActual, totalPaginas),
@@ -269,13 +289,13 @@ export function EstadisticasBuscadorPanel() {
         </div>
       </section>
 
-      {error && (
+      {(error || exportError) && (
         <div
           role="alert"
           className="rounded-xl border border-guindo-700/35 dark:border-guindo-600/60 bg-guindo-50 dark:bg-guindo-950/60 px-4 py-3 text-xs font-semibold text-guindo-900 dark:text-guindo-100 flex items-center gap-2"
         >
           <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{error}</span>
+          <span>{exportError ?? error}</span>
         </div>
       )}
 
@@ -357,7 +377,21 @@ export function EstadisticasBuscadorPanel() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              disabled={isLoading || isExporting || totalEncontrado === 0}
+              onClick={() => void handleExportResultados()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-dorado-500/55 bg-dorado-100/55 dark:bg-dorado-500/15 hover:bg-dorado-100 dark:hover:bg-dorado-500/25 text-dorado-700 dark:text-dorado-300 px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              {isExporting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
+              <span>{isExporting ? 'Exportando...' : 'Exportar CSV'}</span>
+            </button>
+
             <label
               htmlFor="buscador-page-size"
               className="text-xs font-medium text-gris-700 dark:text-dark-muted whitespace-nowrap"
