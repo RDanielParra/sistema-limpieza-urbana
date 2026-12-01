@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { useAuthController } from '../../auth/hooks/useAuthController'
 import { USER_ROLES } from '../../auth/models/auth.model'
 import { LoginView } from '../../auth/views/LoginView'
+import { CargasAdminView } from '../../cargas/views/CargasAdminView'
 import { EstadisticasView } from '../../estadisticas/views/EstadisticasView'
 import { ReportesCaptureView } from '../../reportes/views/ReportesCaptureView'
 import { UsuariosView } from '../../usuarios/views/UsuariosView'
@@ -33,6 +34,7 @@ export function AppRouter() {
               }
             >
               <Route path="/reportes" element={<ReportesCaptureView />} />
+              <Route path="/cargas" element={<CargasAdminView />} />
             </Route>
 
             <Route

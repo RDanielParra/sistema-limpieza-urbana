@@ -1,12 +1,14 @@
 import {
   AlertCircle,
   Calendar,
+  Database,
   FileSpreadsheet,
   History,
   UploadCloud,
   X,
 } from 'lucide-react'
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { MONTHS_ES, type CargaMensualDto } from '../models/reporte.model'
 import { MAX_EXCEL_FILE_BYTES } from '../services/reportes.service'
 
@@ -223,9 +225,19 @@ export function ExcelUploadCard({
 
       {recentLoads.length > 0 && (
         <section className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-200 dark:border-dark-border shadow-xs p-4 sm:p-6 space-y-3.5 sm:space-y-4 transition-colors duration-200">
-          <div className="flex items-center gap-2 text-sm font-semibold text-gris-900 dark:text-dark-text">
-            <History className="h-4 w-4 text-dorado-700 dark:text-dorado-300" />
-            <h2>Cargas mensuales recientes</h2>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 text-sm font-semibold text-gris-900 dark:text-dark-text">
+              <History className="h-4 w-4 text-dorado-700 dark:text-dorado-300" />
+              <h2>Cargas mensuales recientes</h2>
+            </div>
+
+            <Link
+              to="/cargas"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-guindo-900 dark:text-dorado-300 hover:underline"
+            >
+              <Database className="h-3.5 w-3.5" />
+              <span>Administrar todas</span>
+            </Link>
           </div>
 
           <div className="divide-y divide-gris-200 dark:divide-dark-border">
