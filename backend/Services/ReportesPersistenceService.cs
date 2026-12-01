@@ -8,11 +8,25 @@ public interface IReportesPersistenceService
 {
     Task<ConfirmarReporteResponse> ConfirmarAsync(ConfirmarReporteRequest request, int usuarioId);
     Task<IEnumerable<CargaMensualDto>> ListarCargasAsync();
+    Task<EliminarCargaResponse?> EliminarCargaAsync(int cargaId);
 }
 
 public sealed class ReportesPersistenceService : IReportesPersistenceService
 {
     private const decimal FactorDefault = 1650m / 14m;
+    private static readonly Dictionary<string, string> NombresActividadesEstandar = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["BM"] = "Barrido Manual",
+        ["CZ"] = "Chapoleo / Deshierbe",
+        ["PB"] = "Papeleo / Basura",
+        ["LB"] = "Levantamiento de Basura",
+        ["LE"] = "Levantamiento de Escombro",
+        ["LT"] = "Levantamiento de Tierra",
+        ["LR"] = "Levantamiento de Rama",
+        ["LM"] = "Lavado de Muros",
+        ["LA"] = "Levantamiento de Árboles"
+    };
+
     private readonly IDbConnectionFactory _db;
     private readonly decimal _factorKgPorM3;
 
@@ -70,9 +84,14 @@ public sealed class ReportesPersistenceService : IReportesPersistenceService
                 "SELECT id, nombre FROM categorias;", transaction: tx))
                 .ToDictionary(x => x.Nombre.Trim(), x => x.Id, StringComparer.OrdinalIgnoreCase);
 
-            var actividadesMap = (await conn.QueryAsync<(int Id, string Clave)>(
-                "SELECT id, clave FROM catalogo_actividades;", transaction: tx))
+            var actividadesDb = (await conn.QueryAsync<(int Id, string Clave, string Nombre)>(
+                "SELECT id, clave, nombre FROM catalogo_actividades;", transaction: tx)).ToList();
+
+            var actividadesMap = actividadesDb
                 .ToDictionary(x => x.Clave.Trim(), x => x.Id, StringComparer.OrdinalIgnoreCase);
+
+            var actividadesNombreMap = actividadesDb
+                .ToDictionary(x => x.Clave.Trim(), x => x.Nombre.Trim(), StringComparer.OrdinalIgnoreCase);
 
             // Asegurar que todas las categorías y actividades existan antes de la inserción masiva
             foreach (var cat in request.Registros
@@ -90,18 +109,41 @@ public sealed class ReportesPersistenceService : IReportesPersistenceService
             }
 
             foreach (var act in request.Registros
-                         .SelectMany(r => r.Actividades)
-                         .Where(a => !string.IsNullOrWhiteSpace(a))
-                         .Select(a => a.Trim().ToUpperInvariant())
+                         .SelectMany(r => NormalizarActividadesRegistro(r.Actividades))
                          .Distinct(StringComparer.OrdinalIgnoreCase))
             {
+                var nombreEsperado = NombresActividadesEstandar.TryGetValue(act, out var nombreEstandar)
+                    ? nombreEstandar
+                    : act;
+
                 if (!actividadesMap.ContainsKey(act))
                 {
                     var actId = await conn.ExecuteScalarAsync<int>(
-                        "INSERT INTO catalogo_actividades (clave, nombre) VALUES (@Clave, @Nombre) ON CONFLICT (clave) DO UPDATE SET clave = EXCLUDED.clave RETURNING id;",
-                        new { Clave = act, Nombre = act },
+                        """
+                        INSERT INTO catalogo_actividades (clave, nombre)
+                        VALUES (@Clave, @Nombre)
+                        ON CONFLICT (clave) DO UPDATE
+                        SET nombre = CASE
+                            WHEN UPPER(TRIM(catalogo_actividades.nombre)) = UPPER(TRIM(catalogo_actividades.clave))
+                            THEN EXCLUDED.nombre
+                            ELSE catalogo_actividades.nombre
+                        END
+                        RETURNING id;
+                        """,
+                        new { Clave = act, Nombre = nombreEsperado },
                         tx);
                     actividadesMap[act] = actId;
+                    actividadesNombreMap[act] = nombreEsperado;
+                }
+                else if (NombresActividadesEstandar.ContainsKey(act) &&
+                         actividadesNombreMap.TryGetValue(act, out var nombreActual) &&
+                         string.Equals(nombreActual, act, StringComparison.OrdinalIgnoreCase))
+                {
+                    await conn.ExecuteAsync(
+                        "UPDATE catalogo_actividades SET nombre = @Nombre WHERE id = @Id;",
+                        new { Id = actividadesMap[act], Nombre = nombreEsperado },
+                        tx);
+                    actividadesNombreMap[act] = nombreEsperado;
                 }
             }
 
@@ -125,7 +167,9 @@ public sealed class ReportesPersistenceService : IReportesPersistenceService
                 var kgCalculado = item.M3 > 0 ? Math.Round(item.M3 * _factorKgPorM3, 2) : 0m;
                 totalKg += kgCalculado;
 
-                fechas[i] = item.Fecha.ToDateTime(TimeOnly.MinValue);
+                var fechaNormalizada = NormalizarFechaAlPeriodo(item.Fecha, anioFinal, mesFinal);
+
+                fechas[i] = fechaNormalizada.ToDateTime(TimeOnly.MinValue);
                 cuadrillaIds[i] = item.NoCuadrilla.HasValue && cuadrillasMap.TryGetValue(item.NoCuadrilla.Value, out var cId)
                     ? cId
                     : null;
@@ -191,10 +235,7 @@ public sealed class ReportesPersistenceService : IReportesPersistenceService
             for (int i = 0; i < count; i++)
             {
                 var regId = registroIds[i];
-                foreach (var actRaw in request.Registros[i].Actividades
-                             .Where(a => !string.IsNullOrWhiteSpace(a))
-                             .Select(a => a.Trim().ToUpperInvariant())
-                             .Distinct(StringComparer.OrdinalIgnoreCase))
+                foreach (var actRaw in NormalizarActividadesRegistro(request.Registros[i].Actividades))
                 {
                     relRegIds.Add(regId);
                     relActIds.Add(actividadesMap[actRaw]);
@@ -245,15 +286,111 @@ public sealed class ReportesPersistenceService : IReportesPersistenceService
                 cm.anio,
                 cm.nombre_archivo,
                 cm.usuario_id,
+                COALESCE(u.nombre_completo, 'Usuario #' || cm.usuario_id::TEXT) AS usuario_nombre,
                 cm.fecha_carga,
-                COUNT(ro.id)::BIGINT AS total_registros
+                COUNT(ro.id)::BIGINT AS total_registros,
+                COALESCE(SUM(ro.ml), 0) AS total_ml,
+                COALESCE(SUM(ro.m2), 0) AS total_m2,
+                COALESCE(SUM(ro.m3), 0) AS total_m3,
+                COALESCE(SUM(ro.kg), 0) AS total_kg
             FROM cargas_mensuales cm
+            LEFT JOIN usuarios u ON u.id = cm.usuario_id
             LEFT JOIN registros_operativos ro ON ro.carga_id = cm.id
-            GROUP BY cm.id, cm.mes, cm.anio, cm.nombre_archivo, cm.usuario_id, cm.fecha_carga
+            GROUP BY cm.id, cm.mes, cm.anio, cm.nombre_archivo, cm.usuario_id, u.nombre_completo, cm.fecha_carga
             ORDER BY cm.anio DESC, cm.mes DESC, cm.fecha_carga DESC;
             """;
 
         using var conn = _db.CreateConnection();
         return await conn.QueryAsync<CargaMensualDto>(sql);
+    }
+
+    public async Task<EliminarCargaResponse?> EliminarCargaAsync(int cargaId)
+    {
+        using var conn = _db.CreateConnection();
+        conn.Open();
+        using var tx = conn.BeginTransaction();
+
+        try
+        {
+            const string fetchSql = """
+                SELECT
+                    cm.id,
+                    cm.mes,
+                    cm.anio,
+                    cm.nombre_archivo,
+                    COUNT(ro.id)::BIGINT AS total_registros
+                FROM cargas_mensuales cm
+                LEFT JOIN registros_operativos ro ON ro.carga_id = cm.id
+                WHERE cm.id = @CargaId
+                GROUP BY cm.id, cm.mes, cm.anio, cm.nombre_archivo;
+                """;
+
+            var existente = await conn.QuerySingleOrDefaultAsync<CargaEliminarRow>(
+                fetchSql,
+                new { CargaId = cargaId },
+                tx);
+
+            if (existente is null)
+            {
+                tx.Rollback();
+                return null;
+            }
+
+            // Bloqueo transaccional del periodo para evitar colisiones con una confirmación simultánea
+            await conn.ExecuteAsync(
+                "SELECT pg_advisory_xact_lock(@LockKey);",
+                new { LockKey = (existente.Anio * 100) + existente.Mes },
+                tx);
+
+            await conn.ExecuteAsync(
+                "DELETE FROM cargas_mensuales WHERE id = @CargaId;",
+                new { CargaId = cargaId },
+                tx);
+
+            tx.Commit();
+
+            return new EliminarCargaResponse
+            {
+                Id = existente.Id,
+                Mes = existente.Mes,
+                Anio = existente.Anio,
+                NombreArchivo = existente.NombreArchivo,
+                RegistrosEliminados = existente.TotalRegistros,
+                Mensaje = $"Carga #{existente.Id} ({existente.Mes:D2}/{existente.Anio}) y sus {existente.TotalRegistros} registros fueron eliminados."
+            };
+        }
+        catch
+        {
+            tx.Rollback();
+            throw;
+        }
+    }
+
+    private sealed class CargaEliminarRow
+    {
+        public int Id { get; set; }
+        public int Mes { get; set; }
+        public int Anio { get; set; }
+        public string NombreArchivo { get; set; } = string.Empty;
+        public long TotalRegistros { get; set; }
+    }
+
+    private static IEnumerable<string> NormalizarActividadesRegistro(IEnumerable<string> actividades) =>
+        actividades
+            .Where(a => !string.IsNullOrWhiteSpace(a))
+            .SelectMany(a => a.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            .Select(a => a.Trim().ToUpperInvariant())
+            .Where(a => a.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+
+    private static DateOnly NormalizarFechaAlPeriodo(DateOnly fecha, int anio, int mes)
+    {
+        if (fecha.Year == anio && fecha.Month == mes)
+        {
+            return fecha;
+        }
+
+        var diaValido = Math.Min(fecha.Day, DateTime.DaysInMonth(anio, mes));
+        return new DateOnly(anio, mes, diaValido);
     }
 }
