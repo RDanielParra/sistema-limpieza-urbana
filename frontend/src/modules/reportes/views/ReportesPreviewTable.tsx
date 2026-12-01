@@ -26,6 +26,7 @@ import {
   MONTHS_ES,
   REPORT_CATEGORIES,
   STANDARD_ACTIVITY_CODES,
+  type CargaMensualDto,
   type ConfirmarReporteResponse,
   type PrevisualizarReporteResponse,
   type RegistroPrevisualizacionDto,
@@ -50,6 +51,7 @@ const INITIAL_CONFIRM_STATE: ConfirmFormState = {
 interface ReportesPreviewTableProps {
   preview: PrevisualizarReporteResponse
   editedCount: number
+  recentLoads: readonly CargaMensualDto[]
   onUpdateRow: (
     idTemporal: string,
     changes: Partial<Omit<RegistroPrevisualizacionDto, 'idTemporal' | 'kg'>>,
@@ -100,6 +102,7 @@ function buildPageNumbers(
 export function ReportesPreviewTable({
   preview,
   editedCount,
+  recentLoads,
   onUpdateRow,
   onToggleActivity,
   onSetCustomActivity,
@@ -195,6 +198,23 @@ export function ReportesPreviewTable({
     return preview.registros.filter(
       (row) => !row.ubicacion.trim() || !row.fecha,
     ).length
+  }, [preview.registros])
+
+  const existingLoadForPeriod = useMemo(() => {
+    if (!preview.mes || !preview.anio) return null
+    return (
+      recentLoads.find(
+        (load) => load.mes === preview.mes && load.anio === preview.anio,
+      ) ?? null
+    )
+  }, [recentLoads, preview.mes, preview.anio])
+
+  const availableCategories = useMemo(() => {
+    const set = new Set<string>(REPORT_CATEGORIES)
+    for (const row of preview.registros) {
+      if (row.categoria) set.add(row.categoria)
+    }
+    return Array.from(set)
   }, [preview.registros])
 
   const handleSelectSheet = useCallback((sheet: string) => {
@@ -424,6 +444,28 @@ export function ReportesPreviewTable({
             </div>
           </div>
 
+          {existingLoadForPeriod && (
+            <div
+              role="status"
+              className="rounded-xl border border-dorado-500/55 bg-dorado-100/55 dark:bg-dorado-500/15 px-3.5 sm:px-4 py-3 flex items-start gap-2.5 text-xs text-dorado-700 dark:text-dorado-300"
+            >
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <p className="font-bold">
+                  Ya existe una carga guardada para{' '}
+                  {MONTHS_ES.find((m) => m.value === preview.mes)?.label ??
+                    `Mes ${preview.mes}`}{' '}
+                  {preview.anio}
+                </p>
+                <p className="text-[11px] opacity-90">
+                  Archivo actual: <strong>{existingLoadForPeriod.nombreArchivo}</strong> (
+                  {existingLoadForPeriod.totalRegistros.toLocaleString('es-MX')} registros). Al
+                  confirmar esta carga se reemplazará automáticamente la anterior.
+                </p>
+              </div>
+            </div>
+          )}
+
           {preview.advertencias.length > 0 && (
             <div className="rounded-xl border border-dorado-500/40 bg-dorado-100/40 dark:bg-dorado-500/10 overflow-hidden">
               <button
@@ -530,7 +572,7 @@ export function ReportesPreviewTable({
                 className="rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-canvas px-3 py-2 sm:py-1.5 text-base sm:text-xs font-medium text-gris-800 dark:text-dark-text focus:outline-none focus:border-guindo-900 dark:focus:border-dorado-400"
               >
                 <option value="ALL">Todas las categorías</option>
-                {REPORT_CATEGORIES.map((cat) => (
+                {availableCategories.map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
                   </option>

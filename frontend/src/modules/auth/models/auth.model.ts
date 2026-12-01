@@ -8,6 +8,7 @@ export type UserRole = (typeof USER_ROLES)[keyof typeof USER_ROLES]
 
 export const MODULE_KEYS = {
   REPORTES: 'reportes',
+  CARGAS: 'cargas',
   ESTADISTICAS: 'estadisticas',
   USUARIOS: 'usuarios',
 } as const
@@ -69,6 +70,13 @@ export const MODULE_ROUTES: readonly ModuleRouteConfig[] = [
     allowedRoles: [USER_ROLES.DESARROLLADOR, USER_ROLES.CAPTURADOR],
   },
   {
+    key: MODULE_KEYS.CARGAS,
+    path: '/cargas',
+    label: 'Cargas Mensuales',
+    description: 'Consulta el historial de archivos subidos y elimina cargas mensuales erróneas.',
+    allowedRoles: [USER_ROLES.DESARROLLADOR, USER_ROLES.CAPTURADOR],
+  },
+  {
     key: MODULE_KEYS.ESTADISTICAS,
     path: '/estadisticas',
     label: 'Estadísticas',
@@ -87,11 +95,12 @@ export const MODULE_ROUTES: readonly ModuleRouteConfig[] = [
 export const ROLE_PERMISSIONS: Record<UserRole, readonly ModuleKey[]> = {
   [USER_ROLES.DESARROLLADOR]: [
     MODULE_KEYS.REPORTES,
+    MODULE_KEYS.CARGAS,
     MODULE_KEYS.ESTADISTICAS,
     MODULE_KEYS.USUARIOS,
   ],
   [USER_ROLES.COORDINADOR]: [MODULE_KEYS.ESTADISTICAS],
-  [USER_ROLES.CAPTURADOR]: [MODULE_KEYS.REPORTES],
+  [USER_ROLES.CAPTURADOR]: [MODULE_KEYS.REPORTES, MODULE_KEYS.CARGAS],
 }
 
 export const DEFAULT_ROUTE_BY_ROLE: Record<UserRole, string> = {

@@ -30,6 +30,33 @@ function countEditedRows(registros: readonly RegistroPrevisualizacionDto[]): num
   return registros.filter((row) => row.editado).length
 }
 
+function getDaysInMonth(anio: number, mes: number): number {
+  return new Date(anio, mes, 0).getDate()
+}
+
+function syncFechaToPeriod(
+  fecha: string | null,
+  hoja: string,
+  anio: number,
+  mes: number,
+): string {
+  const maxDay = getDaysInMonth(anio, mes)
+  let day = Number(hoja)
+
+  if (fecha) {
+    const parts = fecha.split('-')
+    const parsedDay = Number(parts[2])
+    if (Number.isInteger(parsedDay) && parsedDay >= 1 && parsedDay <= 31) {
+      day = parsedDay
+    }
+  }
+
+  const safeDay =
+    Number.isInteger(day) && day >= 1 ? Math.min(day, maxDay) : 1
+
+  return `${anio}-${String(mes).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`
+}
+
 export function reportesReducer(
   state: ReportesCaptureState,
   action: ReportesCaptureAction,
@@ -181,9 +208,10 @@ export function reportesReducer(
     case 'ADD_ROW': {
       if (!state.preview) return state
       const hoja = action.payload.hoja || '1'
-      const dayNumber = Math.min(Math.max(Number(hoja) || 1, 1), 31)
       const mes = state.preview.mes ?? new Date().getMonth() + 1
       const anio = state.preview.anio ?? new Date().getFullYear()
+      const maxDay = getDaysInMonth(anio, mes)
+      const dayNumber = Math.min(Math.max(Number(hoja) || 1, 1), maxDay)
       const fecha = `${anio}-${String(mes).padStart(2, '0')}-${String(dayNumber).padStart(2, '0')}`
 
       const newRow: RegistroPrevisualizacionDto = {
@@ -235,12 +263,33 @@ export function reportesReducer(
 
     case 'SET_PERIOD': {
       if (!state.preview) return state
+      const nextMes = action.payload.mes
+      const nextAnio = action.payload.anio
+
+      let nextRegistros = state.preview.registros
+      if (
+        nextMes !== null &&
+        nextMes >= 1 &&
+        nextMes <= 12 &&
+        nextAnio !== null &&
+        nextAnio >= 2020 &&
+        nextAnio <= 2100
+      ) {
+        const validAnio: number = nextAnio
+        const validMes: number = nextMes
+        nextRegistros = state.preview.registros.map((row) => ({
+          ...row,
+          fecha: syncFechaToPeriod(row.fecha, row.hoja, validAnio, validMes),
+        }))
+      }
+
       return {
         ...state,
         preview: {
           ...state.preview,
-          mes: action.payload.mes,
-          anio: action.payload.anio,
+          mes: nextMes,
+          anio: nextAnio,
+          registros: nextRegistros,
         },
       }
     }

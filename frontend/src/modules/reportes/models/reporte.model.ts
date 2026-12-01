@@ -17,6 +17,11 @@ export const REPORT_CATEGORIES = [
   'Recorrido Diario',
   'CIGA',
   'OFICIO',
+  'Escuelas',
+  'Panteones',
+  'Puentes',
+  'Feria / Expomex',
+  'Descacharrizacion',
   'Otros',
 ] as const
 
@@ -92,6 +97,7 @@ export interface ConfirmarReporteResponse {
   nombreArchivo: string
   totalRegistrosGuardados: number
   totalKgCalculado: number
+  reemplazoCargaPrevia?: boolean
 }
 
 export interface CargaMensualDto {
@@ -100,8 +106,13 @@ export interface CargaMensualDto {
   anio: number
   nombreArchivo: string
   usuarioId: number
+  usuarioNombre?: string
   fechaCarga: string
   totalRegistros: number
+  totalMl?: number
+  totalM2?: number
+  totalM3?: number
+  totalKg?: number
 }
 
 export type CapturePhase =

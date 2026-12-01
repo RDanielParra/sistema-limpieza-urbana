@@ -20,6 +20,7 @@ export interface ReportesContextValue {
   setPeriod: (mes: number | null, anio: number | null) => void
   completeConfirmation: (response: ConfirmarReporteResponse) => void
   resetCapture: () => void
+  refreshRecentLoads: () => void
 }
 
 export const ReportesContext = createContext<ReportesContextValue | null>(null)

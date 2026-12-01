@@ -179,6 +179,7 @@ export function ReportesProvider({ children }: ReportesProviderProps) {
       setPeriod,
       completeConfirmation,
       resetCapture,
+      refreshRecentLoads: fetchRecentLoads,
     }),
     [
       state,
@@ -192,6 +193,7 @@ export function ReportesProvider({ children }: ReportesProviderProps) {
       setPeriod,
       completeConfirmation,
       resetCapture,
+      fetchRecentLoads,
     ],
   )
 
