@@ -2,7 +2,7 @@ import {
   AlertCircle,
   ChevronLeft,
   ChevronRight,
-  Download,
+  FileSpreadsheet,
   FileText,
   Loader2,
   MapPin,
@@ -80,12 +80,12 @@ export function EstadisticasBuscadorPanel() {
     setExportError(null)
     setIsExporting(true)
     try {
-      await estadisticasService.exportarRegistrosCsv(query)
+      await estadisticasService.exportarBuscadorExcel(query)
     } catch (err: unknown) {
       setExportError(
         err instanceof Error
           ? err.message
-          : 'No se pudo exportar los resultados a CSV.',
+          : 'No se pudo generar el archivo de Excel.',
       )
     } finally {
       setIsExporting(false)
@@ -382,14 +382,17 @@ export function EstadisticasBuscadorPanel() {
               type="button"
               disabled={isLoading || isExporting || totalEncontrado === 0}
               onClick={() => void handleExportResultados()}
+              title="Descargar libro de Excel (.xlsx) con resumen, gráficas y resultados encontrados"
               className="inline-flex items-center gap-1.5 rounded-lg border border-dorado-500/55 bg-dorado-100/55 dark:bg-dorado-500/15 hover:bg-dorado-100 dark:hover:bg-dorado-500/25 text-dorado-700 dark:text-dorado-300 px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
             >
               {isExporting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <Download className="h-3.5 w-3.5" />
+                <FileSpreadsheet className="h-3.5 w-3.5" />
               )}
-              <span>{isExporting ? 'Exportando...' : 'Exportar CSV'}</span>
+              <span>
+                {isExporting ? 'Generando Excel...' : 'Exportar Excel'}
+              </span>
             </button>
 
             <label

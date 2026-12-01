@@ -6,10 +6,21 @@ import type {
   EstadisticasBusquedaResultado,
   EstadisticasFiltroQuery,
   EstadisticasResponse,
+  MetricaEstadistica,
   RegistroOperativoConsultaDto,
   RegistrosPaginadosResponse,
+  TipoComparativa,
 } from '../models/estadisticas.model'
 import { triggerBlobDownload } from '../utils/exportEstadisticas'
+
+export interface ComparativaExcelPayload {
+  tipo: TipoComparativa
+  metrica: MetricaEstadistica
+  etiquetaA: string
+  etiquetaB: string
+  filtroA: EstadisticasFiltroQuery
+  filtroB: EstadisticasFiltroQuery
+}
 
 export const ESTADISTICAS_ENDPOINT = `${API_BASE_URL}${API_ENDPOINTS.ESTADISTICAS.BASE}`
 export const ESTADISTICAS_CATEGORIAS_ENDPOINT = `${API_BASE_URL}${API_ENDPOINTS.ESTADISTICAS.CATEGORIAS}`
@@ -190,5 +201,79 @@ export const estadisticasService = {
     )
 
     triggerBlobDownload(blob, filename ?? 'limpieza_urbana_registros.csv')
+  },
+
+  async exportarResumenExcel(
+    filtro: EstadisticasFiltroQuery = {},
+    metrica: MetricaEstadistica = 'kg',
+    options?: EstadisticasRequestOptions,
+  ): Promise<void> {
+    validarFiltro(filtro)
+
+    const { blob, filename } = await httpClient.getBlob(
+      API_ENDPOINTS.ESTADISTICAS.EXPORTAR_EXCEL,
+      {
+        query: {
+          ...buildFiltroQuery(filtro),
+          metrica,
+        },
+        signal: options?.signal,
+        timeoutMs: HTTP_UPLOAD_TIMEOUT_MS,
+      },
+    )
+
+    triggerBlobDownload(blob, filename ?? 'estadisticas_limpieza.xlsx')
+  },
+
+  async exportarComparativaExcel(
+    payload: ComparativaExcelPayload,
+    options?: EstadisticasRequestOptions,
+  ): Promise<void> {
+    validarFiltro(payload.filtroA)
+    validarFiltro(payload.filtroB)
+
+    const { blob, filename } = await httpClient.postBlob(
+      API_ENDPOINTS.ESTADISTICAS.EXPORTAR_COMPARATIVA_EXCEL,
+      payload,
+      {
+        signal: options?.signal,
+        timeoutMs: HTTP_UPLOAD_TIMEOUT_MS,
+      },
+    )
+
+    triggerBlobDownload(blob, filename ?? 'comparativa_limpieza.xlsx')
+  },
+
+  async exportarBuscadorExcel(
+    filtro: EstadisticasFiltroQuery & EstadisticasBusquedaQuery = {},
+    options?: EstadisticasRequestOptions,
+  ): Promise<void> {
+    validarFiltro(filtro)
+
+    if (filtro.noCuadrilla !== undefined && filtro.noCuadrilla <= 0) {
+      throw new Error("El parámetro 'noCuadrilla' debe ser mayor o igual a 1.")
+    }
+
+    const textoLimpio = filtro.texto?.trim()
+    if (textoLimpio && textoLimpio.length > MAX_BUSQUEDA_TEXTO_LENGTH) {
+      throw new Error(
+        `El texto de búsqueda no puede exceder ${MAX_BUSQUEDA_TEXTO_LENGTH} caracteres.`,
+      )
+    }
+
+    const { blob, filename } = await httpClient.getBlob(
+      API_ENDPOINTS.ESTADISTICAS.EXPORTAR_BUSCADOR_EXCEL,
+      {
+        query: {
+          ...buildFiltroQuery(filtro),
+          texto: textoLimpio || undefined,
+          noCuadrilla: filtro.noCuadrilla,
+        },
+        signal: options?.signal,
+        timeoutMs: HTTP_UPLOAD_TIMEOUT_MS,
+      },
+    )
+
+    triggerBlobDownload(blob, filename ?? 'busqueda_limpieza.xlsx')
   },
 }

@@ -331,10 +331,12 @@ function extractFilenameFromDisposition(header: string | null): string | null {
 
 async function requestBlob(
   path: string,
-  options: Omit<HttpRequestOptions, 'method' | 'body'> = {},
+  options: HttpRequestOptions = {},
 ): Promise<HttpBlobResponse> {
   const {
+    method = 'GET',
     query,
+    body,
     headers: customHeaders,
     signal: externalSignal,
     timeoutMs = HTTP_TIMEOUT_MS,
@@ -373,12 +375,26 @@ async function requestBlob(
     }
   }
 
+  let requestBody: BodyInit | undefined
+  if (body !== undefined && body !== null) {
+    if (typeof body === 'string') {
+      if (!headers.has('Content-Type')) {
+        headers.set('Content-Type', 'application/json')
+      }
+      requestBody = body
+    } else {
+      headers.set('Content-Type', 'application/json')
+      requestBody = JSON.stringify(body)
+    }
+  }
+
   const url = buildUrl(path, query)
 
   try {
     const response = await fetch(url, {
-      method: 'GET',
+      method,
       headers,
+      body: requestBody,
       signal: controller.signal,
     })
 
@@ -441,7 +457,15 @@ export const httpClient = {
     path: string,
     options?: Omit<HttpRequestOptions, 'method' | 'body'>,
   ): Promise<HttpBlobResponse> {
-    return requestBlob(path, options)
+    return requestBlob(path, { ...options, method: 'GET' })
+  },
+
+  postBlob(
+    path: string,
+    body?: unknown,
+    options?: Omit<HttpRequestOptions, 'method' | 'body'>,
+  ): Promise<HttpBlobResponse> {
+    return requestBlob(path, { ...options, method: 'POST', body })
   },
 
   get<T>(
