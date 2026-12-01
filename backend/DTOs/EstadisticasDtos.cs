@@ -110,3 +110,13 @@ public sealed class RegistrosPaginadosResponse
     public int Offset { get; set; }
     public TotalesAcumuladosDto Totales { get; set; } = new();
 }
+
+public sealed class ComparativaExcelRequest
+{
+    public string Tipo { get; set; } = "mes";
+    public string Metrica { get; set; } = "kg";
+    public string EtiquetaA { get; set; } = "Periodo A";
+    public string EtiquetaB { get; set; } = "Periodo B";
+    public EstadisticasFiltroQuery FiltroA { get; set; } = new();
+    public EstadisticasFiltroQuery FiltroB { get; set; } = new();
+}
