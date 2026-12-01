@@ -90,19 +90,19 @@ function EstadisticasDashboardContent() {
               <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.14em] sm:tracking-[0.16em] text-dorado-700 dark:text-dorado-300">
                 Tablero de indicadores operativos
               </span>
-              <h1 className="text-xl sm:text-2xl font-bold text-gris-900 dark:text-dark-text leading-tight">
+              <h1 className="text-lg sm:text-2xl font-bold text-gris-900 dark:text-dark-text leading-tight">
                 Estadísticas Operativas
               </h1>
-              <p className="text-xs sm:text-sm text-gris-500 dark:text-dark-muted mt-0.5">
+              <p className="hidden sm:block text-xs sm:text-sm text-gris-500 dark:text-dark-muted mt-0.5">
                 Consulta acumulados de limpieza urbana, compara periodos y busca actividades por ubicación, folio CIGA, oficio o cuadrilla.
               </p>
             </div>
           </div>
 
           {viewMode === 'general' && (
-            <div className="no-print flex items-center justify-between sm:justify-end gap-2 flex-wrap shrink-0 pt-1 lg:pt-0">
+            <div className="no-print flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2 flex-wrap shrink-0 pt-0.5 lg:pt-0">
               {state.ultimaActualizacion && (
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-gris-500 dark:text-dark-muted tabular-nums mr-1">
+                <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium text-gris-500 dark:text-dark-muted tabular-nums mr-1">
                   <Clock className="h-3.5 w-3.5 text-dorado-700 dark:text-dorado-300" />
                   <span>Actualizado {state.ultimaActualizacion}</span>
                 </span>
@@ -117,14 +117,17 @@ function EstadisticasDashboardContent() {
                 }
                 onClick={() => void handleExportExcel()}
                 title="Descargar libro de Excel (.xlsx) con resumen, gráficas nativas, evolución temporal y detalle de registros"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-dorado-500/55 bg-dorado-100/55 dark:bg-dorado-500/15 hover:bg-dorado-100 dark:hover:bg-dorado-500/25 text-dorado-700 dark:text-dorado-300 px-3.5 py-2 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-lg border border-dorado-500/55 bg-dorado-100/55 dark:bg-dorado-500/15 hover:bg-dorado-100 dark:hover:bg-dorado-500/25 text-dorado-700 dark:text-dorado-300 px-3 sm:px-3.5 py-2 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
               >
                 {isExportingExcel ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
                   <FileSpreadsheet className="h-3.5 w-3.5" />
                 )}
-                <span>
+                <span className="sm:hidden">
+                  {isExportingExcel ? 'Excel...' : 'Excel'}
+                </span>
+                <span className="hidden sm:inline">
                   {isExportingExcel ? 'Generando Excel...' : 'Exportar Excel'}
                 </span>
               </button>
@@ -134,17 +137,17 @@ function EstadisticasDashboardContent() {
                 disabled={state.isLoadingDashboard || !state.estadisticas}
                 onClick={() => window.print()}
                 title="Imprimir o guardar este reporte como PDF"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated hover:border-dorado-500 text-gris-800 dark:text-dark-text hover:text-guindo-900 dark:hover:text-dorado-300 px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated hover:border-dorado-500 text-gris-800 dark:text-dark-text hover:text-guindo-900 dark:hover:text-dorado-300 px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
               >
                 <Printer className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">PDF</span>
+                <span>PDF</span>
               </button>
 
               <button
                 type="button"
                 disabled={state.isLoadingDashboard}
                 onClick={() => void refreshDashboard()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-guindo-900 hover:bg-guindo-800 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco px-3.5 sm:px-4 py-2 text-xs font-semibold shadow-xs transition-all duration-150 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-lg bg-guindo-900 hover:bg-guindo-800 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco px-3 sm:px-4 py-2 text-xs font-semibold shadow-xs transition-all duration-150 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${

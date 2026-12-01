@@ -131,7 +131,7 @@ export function EstadisticasBuscadorPanel() {
                   </span>
                 )}
               </h2>
-              <p className="text-[11px] text-gris-500 dark:text-dark-muted">
+              <p className="hidden sm:block text-[11px] text-gris-500 dark:text-dark-muted">
                 Consulta cualquier actividad realizada en todo el historial por dirección, colonia, folio CIGA, número de oficio, solicitante o cuadrilla.
               </p>
             </div>
@@ -256,10 +256,10 @@ export function EstadisticasBuscadorPanel() {
         </div>
 
         {/* Filtro rápido por tipo de solicitud (Categoría) */}
-        <div className="flex items-center gap-2 flex-wrap pt-1">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-gris-700 dark:text-dark-muted mr-1">
+        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap sm:overflow-visible pt-1">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-gris-700 dark:text-dark-muted mr-1 whitespace-nowrap shrink-0">
             <Tag className="h-3.5 w-3.5 text-dorado-700 dark:text-dorado-300" />
-            <span>Tipo de solicitud:</span>
+            <span>Categoría:</span>
           </span>
 
           {dashboardState.categorias.map((categoria) => {
@@ -270,7 +270,7 @@ export function EstadisticasBuscadorPanel() {
                 type="button"
                 onClick={() => toggleCategoria(categoria.id)}
                 aria-pressed={selected}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   selected
                     ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco border-guindo-900 dark:border-guindo-600 shadow-xs'
                     : 'bg-blanco dark:bg-dark-elevated text-gris-800 dark:text-dark-muted border-gris-300 dark:border-dark-border hover:border-dorado-600 hover:text-guindo-900 dark:hover:text-dark-text'
@@ -282,7 +282,7 @@ export function EstadisticasBuscadorPanel() {
           })}
 
           {selectedCatIds.length === 0 && (
-            <span className="text-[11px] text-gris-500 dark:text-dark-muted italic">
+            <span className="hidden sm:inline text-[11px] text-gris-500 dark:text-dark-muted italic whitespace-nowrap">
               (Todos los tipos)
             </span>
           )}

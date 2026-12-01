@@ -2,6 +2,8 @@ import {
   AlertCircle,
   CalendarDays,
   CalendarRange,
+  ChevronDown,
+  ChevronUp,
   Filter,
   Layers,
   Loader2,
@@ -10,7 +12,7 @@ import {
   Tag,
   X,
 } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useSlidingIndicator } from '../../core/hooks/useSlidingIndicator'
 import { useEstadisticasController } from '../hooks/useEstadisticasController'
 import { useEstadisticasFilterForm } from '../hooks/useEstadisticasFilterForm'
@@ -64,6 +66,8 @@ export function EstadisticasFiltersBar() {
     applyQuickPreset,
     clearTemporalFilter,
   } = useEstadisticasFilterForm()
+
+  const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false)
 
   const {
     containerRef: temporalTabsRef,
@@ -132,37 +136,60 @@ export function EstadisticasFiltersBar() {
   return (
     <section
       aria-label="Filtros de consulta estadística"
-      className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm p-4 sm:p-5 space-y-3.5 sm:space-y-4 transition-colors duration-200"
+      className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm p-3.5 sm:p-5 space-y-3 sm:space-y-4 transition-colors duration-200"
     >
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3.5 border-b border-gris-300/80 dark:border-dark-border">
-        <div className="flex items-center gap-2.5">
-          <div className="h-9 w-9 rounded-xl bg-guindo-100 dark:bg-guindo-900/50 text-guindo-900 dark:text-dorado-300 border border-guindo-900/15 dark:border-guindo-700/50 flex items-center justify-center shrink-0">
-            <SlidersHorizontal className="h-4 w-4" />
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3 pb-2.5 sm:pb-3.5 border-b border-gris-300/80 dark:border-dark-border">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl bg-guindo-100 dark:bg-guindo-900/50 text-guindo-900 dark:text-dorado-300 border border-guindo-900/15 dark:border-guindo-700/50 flex items-center justify-center shrink-0">
+              <SlidersHorizontal className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-xs sm:text-sm font-bold text-gris-900 dark:text-dark-text flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                <span className="sm:hidden">Periodo y filtros</span>
+                <span className="hidden sm:inline">Buscar por periodo y categoría</span>
+                {activeFiltersCount > 0 ? (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-guindo-900 dark:bg-guindo-700 text-blanco tabular-nums">
+                    {activeFiltersCount} filtro{activeFiltersCount > 1 ? 's' : ''}
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gris-100 dark:bg-dark-elevated text-gris-700 dark:text-dark-muted border border-gris-300 dark:border-dark-border">
+                    Histórico
+                  </span>
+                )}
+              </h2>
+              <p className="hidden sm:block text-[11px] text-gris-500 dark:text-dark-muted">
+                Solo se muestran días, semanas, meses y años que cuentan con registros cargados.
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h2 className="text-sm font-bold text-gris-900 dark:text-dark-text flex items-center gap-2 flex-wrap">
-              <span>Buscar por periodo y categoría</span>
-              {activeFiltersCount > 0 ? (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-guindo-900 dark:bg-guindo-700 text-blanco tabular-nums">
-                  {activeFiltersCount} filtro{activeFiltersCount > 1 ? 's' : ''} activo{activeFiltersCount > 1 ? 's' : ''}
-                </span>
-              ) : (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gris-100 dark:bg-dark-elevated text-gris-700 dark:text-dark-muted border border-gris-300 dark:border-dark-border">
-                  Histórico completo
-                </span>
-              )}
-            </h2>
-            <p className="text-[11px] text-gris-500 dark:text-dark-muted">
-              Solo se muestran días, semanas, meses y años que cuentan con registros cargados.
-            </p>
-          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsMobileFiltersOpen((prev) => !prev)}
+            aria-expanded={isMobileFiltersOpen}
+            className={`sm:hidden inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer shrink-0 ${
+              isMobileFiltersOpen
+                ? 'border-guindo-900/50 dark:border-dorado-400/60 bg-guindo-50 dark:bg-guindo-950/60 text-guindo-900 dark:text-dorado-300'
+                : 'border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated text-gris-800 dark:text-dark-text'
+            }`}
+          >
+            <span>{isMobileFiltersOpen ? 'Ocultar' : 'Filtrar'}</span>
+            {isMobileFiltersOpen ? (
+              <ChevronUp className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" />
+            )}
+          </button>
         </div>
 
         <div
           ref={temporalTabsRef}
           role="tablist"
           aria-label="Modo de búsqueda temporal"
-          className="relative flex w-full sm:inline-flex sm:w-auto rounded-xl bg-gris-100 dark:bg-dark-elevated p-1 border border-gris-300 dark:border-dark-border"
+          className={`${
+            isMobileFiltersOpen ? 'flex' : 'hidden sm:inline-flex'
+          } relative w-full sm:w-auto rounded-xl bg-gris-100 dark:bg-dark-elevated p-1 border border-gris-300 dark:border-dark-border`}
         >
           {temporalIndicator.visible && (
             <span
@@ -238,7 +265,11 @@ export function EstadisticasFiltersBar() {
         </div>
       )}
 
-      <form action={formAction} className="space-y-4" noValidate>
+      <form
+        action={formAction}
+        className={isMobileFiltersOpen ? 'space-y-3.5 sm:space-y-4' : 'space-y-3 sm:space-y-4'}
+        noValidate
+      >
         <input type="hidden" name="temporalMode" value={temporalMode} />
         {draftValues.mes && (
           <input type="hidden" name="mes" value={draftValues.mes} />
@@ -254,6 +285,14 @@ export function EstadisticasFiltersBar() {
             value={id}
           />
         ))}
+
+        <div
+          className={
+            isMobileFiltersOpen
+              ? 'space-y-3.5 animate-slu-panel-in'
+              : 'hidden sm:block sm:space-y-4'
+          }
+        >
 
         {temporalMode === 'mes' && (
           <div
@@ -523,9 +562,9 @@ export function EstadisticasFiltersBar() {
           </div>
         )}
 
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-gris-700 dark:text-dark-muted mr-1">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3 pt-1">
+          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap sm:overflow-visible">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-gris-700 dark:text-dark-muted mr-1 whitespace-nowrap shrink-0">
               <Tag className="h-3.5 w-3.5 text-dorado-700 dark:text-dorado-300" />
               <span>Categorías:</span>
             </span>
@@ -540,7 +579,7 @@ export function EstadisticasFiltersBar() {
                   onClick={() => void toggleCategoryImmediate(categoria.id)}
                   title={categoria.descripcion ?? categoria.nombre}
                   aria-pressed={selected}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all duration-150 active:scale-[0.97] cursor-pointer disabled:opacity-60 ${
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 transition-all duration-150 active:scale-[0.97] cursor-pointer disabled:opacity-60 ${
                     selected
                       ? 'bg-guindo-900 dark:bg-guindo-700 text-blanco border-guindo-900 dark:border-guindo-600 shadow-xs'
                       : 'bg-blanco dark:bg-dark-elevated text-gris-800 dark:text-dark-muted border-gris-300 dark:border-dark-border hover:border-dorado-600 hover:text-guindo-900 dark:hover:text-dark-text'
@@ -553,7 +592,7 @@ export function EstadisticasFiltersBar() {
 
             {draftValues.categoriaIds.length === 0 &&
               state.categorias.length > 0 && (
-                <span className="text-[11px] text-gris-500 dark:text-dark-muted italic">
+                <span className="hidden sm:inline text-[11px] text-gris-500 dark:text-dark-muted italic whitespace-nowrap">
                   (Todas incluidas)
                 </span>
               )}
@@ -564,12 +603,13 @@ export function EstadisticasFiltersBar() {
               type="button"
               disabled={isBusy}
               onClick={() => void resetFilters()}
-              className="inline-flex items-center gap-1.5 self-start lg:self-auto rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated px-3.5 py-1.5 text-xs font-semibold text-gris-700 dark:text-dark-muted hover:text-guindo-900 dark:hover:text-dorado-300 hover:border-dorado-500 transition-colors disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 self-start lg:self-auto rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated px-3.5 py-1.5 text-xs font-semibold text-gris-700 dark:text-dark-muted hover:text-guindo-900 dark:hover:text-dorado-300 hover:border-dorado-500 transition-colors disabled:opacity-50 cursor-pointer shrink-0"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Limpiar filtros</span>
             </button>
           )}
+        </div>
         </div>
 
         {(activePeriodChip || (state.filtros.categoriaIds?.length ?? 0) > 0) && (
