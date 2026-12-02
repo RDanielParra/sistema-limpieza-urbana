@@ -4,6 +4,10 @@ import {
   registerAuthTokenProvider,
 } from '../../core/services/http.client'
 import {
+  DEMO_SESSION_STORAGE_KEY,
+  isDemoModeActive,
+} from '../../demo/demoMode'
+import {
   USER_ROLES,
   type AuthSession,
   type LoginCredentials,
@@ -13,6 +17,19 @@ import {
 
 const SESSION_STORAGE_KEY = 'slu_auth_session_v1'
 const VALID_ROLES = new Set<string>(Object.values(USER_ROLES))
+
+function getActiveStorage(): { storage: Storage; key: string } {
+  if (isDemoModeActive()) {
+    return {
+      storage: window.sessionStorage,
+      key: DEMO_SESSION_STORAGE_KEY,
+    }
+  }
+  return {
+    storage: window.localStorage,
+    key: SESSION_STORAGE_KEY,
+  }
+}
 
 export const AUTH_LOGIN_ENDPOINT = `${API_BASE_URL}${API_ENDPOINTS.AUTH.LOGIN}`
 export const AUTH_ME_ENDPOINT = `${API_BASE_URL}${API_ENDPOINTS.AUTH.ME}`
@@ -84,7 +101,8 @@ export const authService = {
 
   saveSession(session: AuthSession): void {
     try {
-      window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session))
+      const { storage, key } = getActiveStorage()
+      storage.setItem(key, JSON.stringify(session))
     } catch {
       // Si el almacenamiento no está disponible, se mantiene solo en memoria
     }
@@ -98,7 +116,8 @@ export const authService = {
 
   getStoredSession(): AuthSession | null {
     try {
-      const raw = window.localStorage.getItem(SESSION_STORAGE_KEY)
+      const { storage, key } = getActiveStorage()
+      const raw = storage.getItem(key)
       if (!raw) return null
 
       const parsed = JSON.parse(raw) as Partial<AuthSession>
@@ -127,9 +146,10 @@ export const authService = {
 
   clearSession(): void {
     try {
-      window.localStorage.removeItem(SESSION_STORAGE_KEY)
+      const { storage, key } = getActiveStorage()
+      storage.removeItem(key)
     } catch {
-      // Ignorar si localStorage no está disponible
+      // Ignorar si el almacenamiento no está disponible
     }
   },
 }

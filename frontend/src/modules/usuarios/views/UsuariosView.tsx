@@ -117,10 +117,10 @@ export function UsuariosView() {
                 <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.14em] sm:tracking-[0.16em] text-dorado-700 dark:text-dorado-300">
                   Control de acceso por roles
                 </span>
-                <h1 className="text-xl sm:text-2xl font-bold text-gris-900 dark:text-dark-text leading-tight">
+                <h1 className="text-lg sm:text-2xl font-bold text-gris-900 dark:text-dark-text leading-tight">
                   Gestión de Usuarios
                 </h1>
-                <p className="text-xs sm:text-sm text-gris-500 dark:text-dark-muted mt-0.5">
+                <p className="hidden sm:block text-xs sm:text-sm text-gris-500 dark:text-dark-muted mt-0.5">
                   Administra las cuentas autorizadas, edita permisos y controla
                   el estado de acceso al sistema.
                 </p>

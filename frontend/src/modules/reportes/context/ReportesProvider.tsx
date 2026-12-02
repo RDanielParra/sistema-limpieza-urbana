@@ -4,8 +4,16 @@ import {
   useMemo,
   useReducer,
   useRef,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react'
+import { useAuthController } from '../../auth/hooks/useAuthController'
+import { MODULE_KEYS } from '../../auth/models/auth.model'
+import { useDemoMode } from '../../demo/demoMode'
+import {
+  getDemoStoreVersion,
+  subscribeDemoStoreVersion,
+} from '../../demo/demoStore'
 import type {
   ConfirmarReporteResponse,
   RegistroPrevisualizacionDto,
@@ -26,10 +34,21 @@ interface ReportesProviderProps {
 
 export function ReportesProvider({ children }: ReportesProviderProps) {
   const [state, dispatch] = useReducer(reportesReducer, INITIAL_REPORTES_STATE)
+  const { state: authState, canAccess } = useAuthController()
+  const isDemoMode = useDemoMode()
+  const demoStoreVersion = useSyncExternalStore(
+    subscribeDemoStoreVersion,
+    getDemoStoreVersion,
+    () => 0,
+  )
 
   const abortControllerRef = useRef<AbortController | null>(null)
   const cargasAbortRef = useRef<AbortController | null>(null)
   const timerRef = useRef<number | null>(null)
+
+  const canFetchLoads =
+    authState.isAuthenticated &&
+    (canAccess(MODULE_KEYS.REPORTES) || canAccess(MODULE_KEYS.CARGAS))
 
   const stopTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -39,6 +58,11 @@ export function ReportesProvider({ children }: ReportesProviderProps) {
   }, [])
 
   const fetchRecentLoads = useCallback(() => {
+    if (!canFetchLoads) {
+      dispatch({ type: 'SET_RECENT_LOADS', payload: [] })
+      return
+    }
+
     cargasAbortRef.current?.abort()
     const controller = new AbortController()
     cargasAbortRef.current = controller
@@ -52,7 +76,7 @@ export function ReportesProvider({ children }: ReportesProviderProps) {
       .catch(() => {
         // El historial de cargas recientes es informativo; si falla no bloquea la captura.
       })
-  }, [])
+  }, [canFetchLoads])
 
   useEffect(() => {
     fetchRecentLoads()
@@ -61,7 +85,7 @@ export function ReportesProvider({ children }: ReportesProviderProps) {
       cargasAbortRef.current?.abort()
       stopTimer()
     }
-  }, [fetchRecentLoads, stopTimer])
+  }, [fetchRecentLoads, stopTimer, isDemoMode, demoStoreVersion, authState.usuario?.id])
 
   const startExcelUpload = useCallback(
     (file: File) => {
