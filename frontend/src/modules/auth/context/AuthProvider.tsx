@@ -7,11 +7,20 @@ import {
 } from 'react'
 import { subscribeUnauthorized } from '../../core/services/http.client'
 import {
+  buildDemoSession,
+  IS_FORCED_DEMO_BUILD,
+  isDemoModeActive,
+  setDemoModeActive,
+} from '../../demo/demoMode'
+import { resetDemoStore } from '../../demo/demoStore'
+import {
   canRoleAccessModule,
   DEFAULT_ROUTE_BY_ROLE,
   MODULE_ROUTES,
+  USER_ROLES,
   type AuthSession,
   type ModuleKey,
+  type UserRole,
 } from '../models/auth.model'
 import { authReducer, createInitialAuthState } from '../reducers/auth.reducer'
 import { authService } from '../services/auth.service'
@@ -31,6 +40,36 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const logout = useCallback(() => {
     authService.clearSession()
+    if (isDemoModeActive() && !IS_FORCED_DEMO_BUILD) {
+      setDemoModeActive(false)
+      resetDemoStore()
+    }
+    dispatch({ type: 'LOGOUT' })
+  }, [])
+
+  const enterDemoMode = useCallback(
+    (role: UserRole = USER_ROLES.DESARROLLADOR) => {
+      setDemoModeActive(true)
+      const session = buildDemoSession(role)
+      authService.saveSession(session)
+      dispatch({ type: 'LOGIN_SUCCESS', payload: session })
+    },
+    [],
+  )
+
+  const switchDemoRole = useCallback((role: UserRole) => {
+    if (!isDemoModeActive()) return
+    const session = buildDemoSession(role)
+    authService.saveSession(session)
+    dispatch({ type: 'LOGIN_SUCCESS', payload: session })
+  }, [])
+
+  const exitDemoMode = useCallback(() => {
+    authService.clearSession()
+    if (!IS_FORCED_DEMO_BUILD) {
+      setDemoModeActive(false)
+      resetDemoStore()
+    }
     dispatch({ type: 'LOGOUT' })
   }, [])
 
@@ -96,6 +135,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
       state,
       loginSuccess,
       logout,
+      enterDemoMode,
+      switchDemoRole,
+      exitDemoMode,
       clearSessionNotice,
       canAccess,
       allowedModules,
@@ -105,6 +147,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
       state,
       loginSuccess,
       logout,
+      enterDemoMode,
+      switchDemoRole,
+      exitDemoMode,
       clearSessionNotice,
       canAccess,
       allowedModules,

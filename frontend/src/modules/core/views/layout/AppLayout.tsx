@@ -5,10 +5,18 @@ import {
   LogOut,
   Users,
 } from 'lucide-react'
+import { useSyncExternalStore } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import logoHorizontal from '../../../../assets/logonld.png'
 import { useAuthController } from '../../../auth/hooks/useAuthController'
 import { MODULE_KEYS, type ModuleKey } from '../../../auth/models/auth.model'
+import { DEMO_BRAND, useDemoMode } from '../../../demo/demoMode'
+import {
+  getDemoStoreVersion,
+  subscribeDemoStoreVersion,
+} from '../../../demo/demoStore'
+import { DemoBrandMark } from '../../../demo/views/DemoBrandMark'
+import { DemoControlBar } from '../../../demo/views/DemoControlBar'
 import { useReportesController } from '../../../reportes/hooks/useReportesController'
 import { useSlidingIndicator } from '../../hooks/useSlidingIndicator'
 import { BackgroundUploadBanner } from '../components/BackgroundUploadBanner'
@@ -45,6 +53,12 @@ function getMobileModuleLabel(moduleKey: ModuleKey, fallback: string): string {
 export function AppLayout() {
   const { state, allowedModules, logout } = useAuthController()
   const { resetCapture } = useReportesController()
+  const isDemoMode = useDemoMode()
+  const demoVersion = useSyncExternalStore(
+    subscribeDemoStoreVersion,
+    getDemoStoreVersion,
+    () => 0,
+  )
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -85,11 +99,15 @@ export function AppLayout() {
         <div className="max-w-[1520px] mx-auto px-3 sm:px-6">
           <div className="min-h-13 sm:min-h-18 py-1.5 sm:py-2.5 flex items-center justify-between gap-2 sm:gap-6">
             <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
-              <img
-                src={logoHorizontal}
-                alt="Gobierno de Nuevo Laredo 2024 - 2027"
-                className="h-7.5 sm:h-11 w-auto object-contain shrink-0 select-none dark:brightness-0 dark:invert dark:opacity-95"
-              />
+              {isDemoMode ? (
+                <DemoBrandMark variant="horizontal" compact />
+              ) : (
+                <img
+                  src={logoHorizontal}
+                  alt="Gobierno de Nuevo Laredo 2024 - 2027"
+                  className="h-7.5 sm:h-11 w-auto object-contain shrink-0 select-none dark:brightness-0 dark:invert dark:opacity-95"
+                />
+              )}
               {state.usuario && (
                 <span className="sm:hidden truncate px-2 py-0.5 rounded-full text-[10px] font-semibold bg-guindo-100/90 dark:bg-guindo-900/45 text-guindo-900 dark:text-dorado-300 border border-guindo-900/15 dark:border-guindo-700/50">
                   {state.usuario.rol}
@@ -97,10 +115,14 @@ export function AppLayout() {
               )}
               <div className="hidden md:block leading-tight truncate border-l-2 border-dorado-500/60 dark:border-dorado-400/40 pl-4">
                 <span className="block text-sm font-bold text-gris-900 dark:text-dark-text truncate">
-                  Limpieza de Calles y Descacharrización
+                  {isDemoMode
+                    ? DEMO_BRAND.department
+                    : 'Limpieza de Calles y Descacharrización'}
                 </span>
                 <span className="block text-[11px] font-medium text-dorado-700 dark:text-dorado-300">
-                  Secretaría de Servicios Públicos Primarios
+                  {isDemoMode
+                    ? DEMO_BRAND.subtitle
+                    : 'Secretaría de Servicios Públicos Primarios'}
                 </span>
               </div>
             </div>
@@ -221,6 +243,7 @@ export function AppLayout() {
         </div>
       </header>
 
+      <DemoControlBar />
       <BackgroundUploadBanner />
 
       <main
@@ -228,7 +251,10 @@ export function AppLayout() {
           hasMobileBottomNav ? 'pb-24 sm:pb-8' : 'pb-8'
         }`}
       >
-        <div key={location.pathname} className="animate-slu-panel-in">
+        <div
+          key={`${location.pathname}-${demoVersion}`}
+          className="animate-slu-panel-in"
+        >
           <Outlet />
         </div>
       </main>

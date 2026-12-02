@@ -3,6 +3,7 @@ import { useAuthController } from '../../auth/hooks/useAuthController'
 import { USER_ROLES } from '../../auth/models/auth.model'
 import { LoginView } from '../../auth/views/LoginView'
 import { CargasAdminView } from '../../cargas/views/CargasAdminView'
+import { DemoEntryRoute } from '../../demo/views/DemoEntryRoute'
 import { EstadisticasView } from '../../estadisticas/views/EstadisticasView'
 import { ReportesCaptureView } from '../../reportes/views/ReportesCaptureView'
 import { UsuariosView } from '../../usuarios/views/UsuariosView'
@@ -20,6 +21,8 @@ export function AppRouter() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/demo" element={<DemoEntryRoute />} />
+
         <Route element={<PublicOnlyRoute />}>
           <Route path="/login" element={<LoginView />} />
         </Route>
