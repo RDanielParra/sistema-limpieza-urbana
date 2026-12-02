@@ -50,11 +50,25 @@ export class HttpError extends Error {
 type TokenProvider = () => string | null
 type UnauthorizedListener = (message: string) => void
 
+export interface DemoHttpHandlers {
+  isActive: () => boolean
+  request: <T>(path: string, options?: HttpRequestOptions) => Promise<T>
+  requestBlob: (
+    path: string,
+    options?: HttpRequestOptions,
+  ) => Promise<HttpBlobResponse>
+}
+
 let tokenProvider: TokenProvider = () => null
+let demoHttpHandlers: DemoHttpHandlers | null = null
 const unauthorizedListeners = new Set<UnauthorizedListener>()
 
 export function registerAuthTokenProvider(provider: TokenProvider): void {
   tokenProvider = provider
+}
+
+export function registerDemoHttpHandlers(handlers: DemoHttpHandlers): void {
+  demoHttpHandlers = handlers
 }
 
 export function subscribeUnauthorized(
@@ -190,6 +204,10 @@ async function request<T>(
   path: string,
   options: HttpRequestOptions = {},
 ): Promise<T> {
+  if (demoHttpHandlers?.isActive()) {
+    return demoHttpHandlers.request<T>(path, options)
+  }
+
   const {
     method = 'GET',
     query,
@@ -333,6 +351,10 @@ async function requestBlob(
   path: string,
   options: HttpRequestOptions = {},
 ): Promise<HttpBlobResponse> {
+  if (demoHttpHandlers?.isActive()) {
+    return demoHttpHandlers.requestBlob(path, options)
+  }
+
   const {
     method = 'GET',
     query,

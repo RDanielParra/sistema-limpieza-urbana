@@ -4,11 +4,13 @@ import {
   Database,
   FileSpreadsheet,
   History,
+  Sparkles,
   UploadCloud,
   X,
 } from 'lucide-react'
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { useDemoMode } from '../../demo/demoMode'
 import { MONTHS_ES, type CargaMensualDto } from '../models/reporte.model'
 import { MAX_EXCEL_FILE_BYTES } from '../services/reportes.service'
 
@@ -33,10 +35,23 @@ export function ExcelUploadCard({
   recentLoads,
   onStartUpload,
 }: ExcelUploadCardProps) {
+  const isDemoMode = useDemoMode()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [validationError, setValidationError] = useState<string | null>(null)
+
+  const handleLoadDemoSample = () => {
+    setValidationError(null)
+    const sampleFile = new File(
+      ['demo-excel-sample-content'],
+      'Reporte_Mensual_Abril_2026_Demo.xlsx',
+      {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      },
+    )
+    onStartUpload(sampleFile)
+  }
 
   const validateAndSelect = (file: File | undefined) => {
     if (!file) return
@@ -183,6 +198,32 @@ export function ExcelUploadCard({
               (máx. 10 MB) · Hojas por día (1 al 31)
             </p>
           </div>
+
+          {isDemoMode && !selectedFile && (
+            <div className="rounded-xl border border-dorado-500/45 dark:border-dorado-400/35 bg-dorado-100/45 dark:bg-dark-elevated/80 p-3.5 sm:px-4 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start sm:items-center gap-3 min-w-0">
+                <div className="h-9 w-9 rounded-lg bg-guindo-900 dark:bg-guindo-700 text-dorado-300 flex items-center justify-center shrink-0">
+                  <Sparkles className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-semibold text-gris-900 dark:text-dark-text">
+                    ¿Sin archivo de Excel a la mano?
+                  </p>
+                  <p className="text-[11px] sm:text-xs text-gris-600 dark:text-dark-muted">
+                    Carga un reporte ficticio de Abril 2026 para probar la vista previa editable y ver cómo se actualizan las estadísticas.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleLoadDemoSample}
+                className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-1.5 rounded-lg bg-guindo-900 hover:bg-guindo-800 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco px-3.5 py-2 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+                <span>Cargar reporte de ejemplo</span>
+              </button>
+            </div>
+          )}
 
           {selectedFile && (
             <div className="rounded-xl border border-dorado-500/50 dark:border-dorado-400/35 bg-dorado-100/40 dark:bg-dark-elevated p-3.5 sm:px-4 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4">
