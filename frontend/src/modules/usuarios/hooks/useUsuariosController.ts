@@ -159,7 +159,10 @@ export function useUsuariosController() {
       (u) => u.rol === USER_ROLES.DESARROLLADOR,
     ).length
     const coordinadores = state.usuarios.filter(
-      (u) => u.rol === USER_ROLES.COORDINADOR,
+      (u) =>
+        u.rol === USER_ROLES.COORDINADOR ||
+        u.rol === USER_ROLES.JEFATURA ||
+        u.rol === USER_ROLES.ANALISTA,
     ).length
     const capturadores = state.usuarios.filter(
       (u) => u.rol === USER_ROLES.CAPTURADOR,

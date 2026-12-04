@@ -5,12 +5,15 @@ import {
   FileSpreadsheet,
   GitCompareArrows,
   Loader2,
+  Lock,
   Printer,
   RefreshCw,
   Search,
   X,
 } from 'lucide-react'
 import { useState } from 'react'
+import { useAuthController } from '../../auth/hooks/useAuthController'
+import { USER_ROLES } from '../../auth/models/auth.model'
 import { useSlidingIndicator } from '../../core/hooks/useSlidingIndicator'
 import { EstadisticasProvider } from '../context/EstadisticasProvider'
 import { useEstadisticasController } from '../hooks/useEstadisticasController'
@@ -38,8 +41,47 @@ const DASHBOARD_TABS: readonly {
 ] as const
 
 function EstadisticasDashboardContent() {
+  const { state: authState } = useAuthController()
   const { state, refreshDashboard, clearErrors } = useEstadisticasController()
   const [viewMode, setViewMode] = useState<DashboardViewMode>('general')
+
+  const usuarioActual = authState.usuario
+  const isAnalistaConRestricciones =
+    usuarioActual?.rol === USER_ROLES.ANALISTA &&
+    Boolean(
+      (usuarioActual.categoriasPermitidasIds &&
+        usuarioActual.categoriasPermitidasIds.length > 0) ||
+        usuarioActual.fechaInicioPermitida ||
+        usuarioActual.fechaFinPermitida,
+    )
+
+  const analistaScopeLabel = (() => {
+    if (!isAnalistaConRestricciones || !usuarioActual) return null
+    const parts: string[] = []
+    if (
+      usuarioActual.categoriasPermitidasIds &&
+      usuarioActual.categoriasPermitidasIds.length > 0
+    ) {
+      const nombres = state.categorias
+        .filter((c) => usuarioActual.categoriasPermitidasIds?.includes(c.id))
+        .map((c) => c.nombre)
+      parts.push(
+        nombres.length > 0
+          ? `Categorías: ${nombres.join(', ')}`
+          : `${usuarioActual.categoriasPermitidasIds.length} categoría(s) permitida(s)`,
+      )
+    }
+    if (usuarioActual.fechaInicioPermitida && usuarioActual.fechaFinPermitida) {
+      parts.push(
+        `Fechas: ${usuarioActual.fechaInicioPermitida} a ${usuarioActual.fechaFinPermitida}`,
+      )
+    } else if (usuarioActual.fechaInicioPermitida) {
+      parts.push(`Desde ${usuarioActual.fechaInicioPermitida}`)
+    } else if (usuarioActual.fechaFinPermitida) {
+      parts.push(`Hasta ${usuarioActual.fechaFinPermitida}`)
+    }
+    return parts.join(' · ')
+  })()
   const [isExportingExcel, setIsExportingExcel] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
 
@@ -218,6 +260,18 @@ function EstadisticasDashboardContent() {
           </span>
         </div>
       </section>
+
+      {analistaScopeLabel && (
+        <div
+          role="status"
+          className="no-print rounded-xl border border-dorado-500/45 bg-dorado-100/45 dark:bg-dorado-500/10 px-4 py-2.5 text-xs text-dorado-700 dark:text-dorado-300 flex items-center gap-2"
+        >
+          <Lock className="h-3.5 w-3.5 shrink-0" />
+          <span>
+            <strong>Alcance de Analista:</strong> {analistaScopeLabel}
+          </span>
+        </div>
+      )}
 
       {activeError && viewMode === 'general' && (
         <div
