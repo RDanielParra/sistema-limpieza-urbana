@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using Dapper;
 using LimpiezaUrbana.API.Data;
 using LimpiezaUrbana.API.DTOs;
@@ -11,8 +10,7 @@ public interface IEstadisticasService
     Task<EstadisticasResponse> ObtenerEstadisticasAsync(EstadisticasFiltroQuery filtro);
     Task<IEnumerable<CategoriaCatalogoDto>> ObtenerCategoriasAsync();
     Task<RegistrosPaginadosResponse> ListarRegistrosAsync(EstadisticasRegistrosQuery filtro, int limite, int offset);
-    Task<List<RegistroOperativoConsultaDto>> ObtenerRegistrosParaExportarAsync(EstadisticasRegistrosQuery filtro, int maxFilas = 50000);
-    Task<byte[]> ExportarRegistrosCsvAsync(EstadisticasRegistrosQuery filtro, int maxFilas = 50000);
+    Task<List<RegistroOperativoConsultaDto>> ObtenerRegistrosParaExportarAsync(EstadisticasRegistrosQuery filtro, int maxFilas = 15000);
 }
 
 public sealed class EstadisticasService : IEstadisticasService
@@ -228,9 +226,9 @@ public sealed class EstadisticasService : IEstadisticasService
 
     public async Task<List<RegistroOperativoConsultaDto>> ObtenerRegistrosParaExportarAsync(
         EstadisticasRegistrosQuery filtro,
-        int maxFilas = 50000)
+        int maxFilas = 15000)
     {
-        var limiteSeguro = Math.Clamp(maxFilas, 1, 50000);
+        var limiteSeguro = Math.Clamp(maxFilas, 1, 15000);
         var queryParams = CrearParametrosRegistros(filtro, limiteSeguro, 0);
 
         const string sql = $"""
@@ -301,43 +299,6 @@ public sealed class EstadisticasService : IEstadisticasService
         }).ToList();
     }
 
-    public async Task<byte[]> ExportarRegistrosCsvAsync(EstadisticasRegistrosQuery filtro, int maxFilas = 50000)
-    {
-        var items = await ObtenerRegistrosParaExportarAsync(filtro, maxFilas);
-
-        var sb = new StringBuilder();
-        sb.AppendLine("ID,Carga,Fecha,Cuadrilla,Ubicación,Categoría,Folio / Oficio,Solicitó,Acciones,Barrido (ml),Área (m²),Volumen (m³),Peso (kg)");
-
-        foreach (var r in items)
-        {
-            var fechaStr = r.Fecha.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            var cuadrillaStr = r.NoCuadrilla.HasValue ? r.NoCuadrilla.Value.ToString(CultureInfo.InvariantCulture) : string.Empty;
-            var actividadesStr = string.Join(", ", r.Actividades);
-
-            sb.Append(r.Id.ToString(CultureInfo.InvariantCulture)).Append(',')
-              .Append(r.CargaId.ToString(CultureInfo.InvariantCulture)).Append(',')
-              .Append(fechaStr).Append(',')
-              .Append(cuadrillaStr).Append(',')
-              .Append(EscaparCsv(r.Ubicacion)).Append(',')
-              .Append(EscaparCsv(r.Categoria)).Append(',')
-              .Append(EscaparCsv(r.NumeroOficio)).Append(',')
-              .Append(EscaparCsv(r.SolicitadoRaw)).Append(',')
-              .Append(EscaparCsv(actividadesStr)).Append(',')
-              .Append(r.Ml.ToString("0.##", CultureInfo.InvariantCulture)).Append(',')
-              .Append(r.M2.ToString("0.##", CultureInfo.InvariantCulture)).Append(',')
-              .Append(r.M3.ToString("0.##", CultureInfo.InvariantCulture)).Append(',')
-              .Append(r.Kg.ToString("0.##", CultureInfo.InvariantCulture))
-              .AppendLine();
-        }
-
-        var bom = Encoding.UTF8.GetPreamble();
-        var body = Encoding.UTF8.GetBytes(sb.ToString());
-        var result = new byte[bom.Length + body.Length];
-        Buffer.BlockCopy(bom, 0, result, 0, bom.Length);
-        Buffer.BlockCopy(body, 0, result, bom.Length, body.Length);
-        return result;
-    }
-
     private static object CrearParametrosRegistros(EstadisticasRegistrosQuery filtro, int limite, int offset)
     {
         var baseParams = CrearParametrosFiltro(filtro);
@@ -368,27 +329,6 @@ public sealed class EstadisticasService : IEstadisticasService
             Limite = limite,
             Offset = offset
         };
-    }
-
-    private static string EscaparCsv(string? valor)
-    {
-        if (string.IsNullOrEmpty(valor))
-            return string.Empty;
-
-        var limpio = valor.Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ');
-
-        // Mitigar CSV Formula Injection en Excel
-        if (limpio.Length > 0 && limpio[0] is '=' or '+' or '-' or '@' or '\t')
-        {
-            limpio = "'" + limpio;
-        }
-
-        if (limpio.Contains(',') || limpio.Contains('"'))
-        {
-            return $"\"{limpio.Replace("\"", "\"\"")}\"";
-        }
-
-        return limpio;
     }
 
     private static string EscaparLike(string texto) =>

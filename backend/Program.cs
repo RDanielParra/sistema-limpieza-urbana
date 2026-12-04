@@ -112,6 +112,7 @@ builder.Services.AddRateLimiter(options =>
 });
 
 builder.Services.AddSingleton<IDbConnectionFactory, NpgsqlConnectionFactory>();
+builder.Services.AddSingleton<BrandingConfig>();
 builder.Services.AddSingleton<IEstadisticasCacheService, EstadisticasCacheService>();
 builder.Services.AddScoped<IAnalistaScopeService, AnalistaScopeService>();
 builder.Services.AddScoped<IJwtService, JwtService>();

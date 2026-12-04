@@ -99,27 +99,6 @@ public sealed class EstadisticasController : ControllerBase
         return Ok(resultado);
     }
 
-    [HttpGet("exportar")]
-    [EnableRateLimiting("reportes")]
-    public async Task<IActionResult> ExportarCsv([FromQuery] EstadisticasRegistrosQuery filtro)
-    {
-        var errorValidacion = ValidarFiltroRegistros(filtro);
-        if (errorValidacion is not null)
-        {
-            return BadRequest(new { mensaje = errorValidacion });
-        }
-
-        var tieneDatosPosibles = await AplicarRestriccionesSiAnalistaAsync(filtro);
-        if (!tieneDatosPosibles)
-        {
-            filtro.CategoriaIds = [-1];
-        }
-
-        var csvBytes = await _estadisticasService.ExportarRegistrosCsvAsync(filtro);
-        var sufijo = ConstruirSufijoArchivo(filtro);
-        return File(csvBytes, "text/csv; charset=utf-8", $"limpieza_urbana_{sufijo}.csv");
-    }
-
     [HttpGet("exportar/excel")]
     [EnableRateLimiting("reportes")]
     public async Task<IActionResult> ExportarResumenExcel(

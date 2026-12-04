@@ -18,15 +18,7 @@ public interface IEstadisticasExcelService
 
 public sealed class EstadisticasExcelService : IEstadisticasExcelService
 {
-    private static readonly byte[] ColorGuindo = [0x72, 0x1B, 0x3A];
-    private static readonly byte[] ColorGuindoOscuro = [0x3D, 0x0C, 0x1E];
-    private static readonly byte[] ColorGuindoSuave = [0xF9, 0xEC, 0xF1];
-    private static readonly byte[] ColorDorado = [0xC8, 0x9E, 0x4F];
-    private static readonly byte[] ColorDoradoSuave = [0xFA, 0xF3, 0xE4];
-    private static readonly byte[] ColorGrisSuave = [0xF4, 0xF5, 0xF7];
-    private static readonly byte[] ColorBorde = [0xD5, 0xD7, 0xDD];
-    private static readonly byte[] ColorTextoOscuro = [0x23, 0x24, 0x28];
-    private static readonly byte[] ColorBlanco = [0xFF, 0xFF, 0xFF];
+    private const int MaxFilasDetalleExcel = 15000;
 
     private static readonly string[] MesesCortos =
         ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
@@ -38,10 +30,14 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
         ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
     private readonly IEstadisticasService _estadisticasService;
+    private readonly BrandingConfig _branding;
 
-    public EstadisticasExcelService(IEstadisticasService estadisticasService)
+    public EstadisticasExcelService(
+        IEstadisticasService estadisticasService,
+        BrandingConfig branding)
     {
         _estadisticasService = estadisticasService;
+        _branding = branding;
     }
 
     public async Task<byte[]> GenerarExcelResumenAsync(EstadisticasFiltroQuery filtro, string? metrica = "kg")
@@ -58,27 +54,27 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
         };
 
         var estadisticas = await _estadisticasService.ObtenerEstadisticasAsync(filtro);
-        var registros = await _estadisticasService.ObtenerRegistrosParaExportarAsync(registrosFiltro);
+        var registros = await _estadisticasService.ObtenerRegistrosParaExportarAsync(registrosFiltro, MaxFilasDetalleExcel);
 
         using var wb = new XSSFWorkbook();
-        var styles = new ExcelStyles(wb);
+        var styles = new ExcelStyles(wb, _branding);
         var periodoTexto = DescribirFiltro(filtro);
-        var generadoTexto = $"Generado el {DateTime.Now:dd/MM/yyyy HH:mm} · Métrica enfocada: {metricaInfo.Label} ({metricaInfo.Unidad})";
+        var ahoraLocal = _branding.AhoraLocal();
+        var generadoTexto = $"Generado el {ahoraLocal:dd/MM/yyyy HH:mm} (hora local) · Incluye todos los indicadores (kg, m³, ml, m²)";
 
         // ============================================================
-        // HOJA 1: Resumen y Gráficas
+        // HOJA 1: Resumen y Gráficas (con las 4 métricas + acciones)
         // ============================================================
         var shResumen = (XSSFSheet)wb.CreateSheet("Resumen y Gráficas");
         shResumen.DisplayGridlines = true;
-        ConfigurarAnchos(shResumen, [26, 16, 15, 15, 15, 17, 3, 14, 14, 14, 14, 14, 14, 14]);
+        ConfigurarAnchos(shResumen, [26, 14, 15, 15, 15, 16, 14, 3, 14, 14, 14, 14, 14, 14, 14]);
 
-        EscribirBanner(shResumen, styles, 13,
-            "REPORTE DE ESTADÍSTICAS OPERATIVAS — LIMPIEZA URBANA",
+        EscribirBanner(shResumen, styles, 14,
+            $"REPORTE DE ESTADÍSTICAS OPERATIVAS — {_branding.InstitutionTitle}",
             $"Periodo: {periodoTexto}   |   {generadoTexto}");
 
-        // Bloque KPIs (filas 3..9, 0-based)
         var rowIdx = 3;
-        EscribirTituloSeccion(shResumen, styles, rowIdx++, 5, "INDICADORES ACUMULADOS DEL PERIODO");
+        EscribirTituloSeccion(shResumen, styles, rowIdx++, 6, "INDICADORES ACUMULADOS DEL PERIODO (TODOS LOS VALORES)");
         EscribirEncabezados(shResumen, styles, rowIdx++, ["Indicador", "Total", "Unidad"]);
 
         var kpis = new (string Nombre, double Valor, string Unidad, bool EsEntero)[]
@@ -87,7 +83,8 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             ("Barrido lineal", (double)estadisticas.Totales.Ml, "ml", false),
             ("Superficie atendida", (double)estadisticas.Totales.M2, "m²", false),
             ("Volumen retirado", (double)estadisticas.Totales.M3, "m³", false),
-            ("Peso recolectado", (double)estadisticas.Totales.Kg, "kg", false)
+            ("Peso recolectado", (double)estadisticas.Totales.Kg, "kg", false),
+            ("Peso en toneladas", (double)estadisticas.Totales.Kg / 1000d, "t", false)
         };
 
         for (int i = 0; i < kpis.Length; i++)
@@ -103,10 +100,9 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
 
         rowIdx++;
 
-        // Bloque Categorías
-        var catSectionStart = rowIdx;
-        EscribirTituloSeccion(shResumen, styles, rowIdx++, 5, "DESGLOSE POR CATEGORÍA");
-        EscribirEncabezados(shResumen, styles, rowIdx++, ["Categoría", "Actividades", "Barrido (ml)", "Área (m²)", "Volumen (m³)", "Peso (kg)"]);
+        // Bloque Categorías con TODOS los valores (act, ml, m2, m3, kg, t)
+        EscribirTituloSeccion(shResumen, styles, rowIdx++, 6, "DESGLOSE POR CATEGORÍA (TODOS LOS INDICADORES)");
+        EscribirEncabezados(shResumen, styles, rowIdx++, ["Categoría", "Actividades", "Barrido (ml)", "Área (m²)", "Volumen (m³)", "Peso (kg)", "Toneladas (t)"]);
 
         var categoriasOrdenadas = estadisticas.PorCategoria
             .OrderByDescending(c => ObtenerValorMetrica(c, metricaInfo.Key))
@@ -124,6 +120,7 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             CrearCeldaNumero(r, 3, (double)cat.M2, alt ? styles.DecimalAlt : styles.Decimal);
             CrearCeldaNumero(r, 4, (double)cat.M3, alt ? styles.DecimalAlt : styles.Decimal);
             CrearCeldaNumero(r, 5, (double)cat.Kg, alt ? styles.DecimalAlt : styles.Decimal);
+            CrearCeldaFormula(r, 6, $"F{rowIdx}/1000", alt ? styles.DecimalAlt : styles.Decimal);
         }
 
         var catDataEnd = rowIdx - 1;
@@ -136,23 +133,39 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             CrearCeldaFormula(rTot, 3, $"SUM(D{catDataStart + 1}:D{catDataEnd + 1})", styles.TotalDecimal);
             CrearCeldaFormula(rTot, 4, $"SUM(E{catDataStart + 1}:E{catDataEnd + 1})", styles.TotalDecimal);
             CrearCeldaFormula(rTot, 5, $"SUM(F{catDataStart + 1}:F{catDataEnd + 1})", styles.TotalDecimal);
+            CrearCeldaFormula(rTot, 6, $"SUM(G{catDataStart + 1}:G{catDataEnd + 1})", styles.TotalDecimal);
 
-            AgregarGraficaBarras(
-                shResumen,
-                titulo: $"Desglose por Categoría ({metricaInfo.Label} - {metricaInfo.Unidad})",
-                serieTitulo: $"{metricaInfo.Label} ({metricaInfo.Unidad})",
-                col1: 7, row1: 3, col2: 14, row2: 19,
+            // 4 gráficas de barras por categoría: Peso (kg), Volumen (m³), Barrido (ml), Superficie (m²)
+            AgregarGraficaBarras(shResumen, "Categorías — Peso recolectado (kg)", "Peso (kg)",
+                col1: 8, row1: 3, col2: 15, row2: 18,
                 catStartRow: catDataStart, catEndRow: catDataEnd, catCol: 0,
-                valStartRow: catDataStart, valEndRow: catDataEnd, valCol: metricaInfo.ColIndexResumen,
-                horizontal: false,
-                colorRgb: ColorGuindo);
+                valStartRow: catDataStart, valEndRow: catDataEnd, valCol: 5,
+                horizontal: false, colorRgb: _branding.ColorPrimario);
+
+            AgregarGraficaBarras(shResumen, "Categorías — Volumen retirado (m³)", "Volumen (m³)",
+                col1: 8, row1: 19, col2: 15, row2: 34,
+                catStartRow: catDataStart, catEndRow: catDataEnd, catCol: 0,
+                valStartRow: catDataStart, valEndRow: catDataEnd, valCol: 4,
+                horizontal: false, colorRgb: _branding.ColorSecundario);
+
+            AgregarGraficaBarras(shResumen, "Categorías — Barrido lineal (ml)", "Barrido (ml)",
+                col1: 8, row1: 35, col2: 15, row2: 50,
+                catStartRow: catDataStart, catEndRow: catDataEnd, catCol: 0,
+                valStartRow: catDataStart, valEndRow: catDataEnd, valCol: 2,
+                horizontal: false, colorRgb: _branding.ColorAcentoTercero);
+
+            AgregarGraficaBarras(shResumen, "Categorías — Superficie atendida (m²)", "Área (m²)",
+                col1: 8, row1: 51, col2: 15, row2: 66,
+                catStartRow: catDataStart, catEndRow: catDataEnd, catCol: 0,
+                valStartRow: catDataStart, valEndRow: catDataEnd, valCol: 3,
+                horizontal: false, colorRgb: _branding.ColorAcentoCuarto);
         }
 
         rowIdx++;
 
-        // Bloque Acciones en sitio
-        EscribirTituloSeccion(shResumen, styles, rowIdx++, 5, "ACCIONES REALIZADAS EN SITIO (FRECUENCIA)");
-        EscribirEncabezados(shResumen, styles, rowIdx++, ["Clave", "Acción en sitio", "Registros", "% Presencia"]);
+        // Bloque Acciones en sitio (con todos los totales asociados de referencia)
+        EscribirTituloSeccion(shResumen, styles, rowIdx++, 6, "ACCIONES REALIZADAS EN SITIO (FRECUENCIA Y REFERENCIA)");
+        EscribirEncabezados(shResumen, styles, rowIdx++, ["Clave", "Acción en sitio", "Registros", "% Presencia", "Barrido (ml)", "Área (m²)", "Peso (kg)"]);
 
         var actividadesOrdenadas = estadisticas.PorActividad
             .OrderByDescending(a => a.TotalRegistros)
@@ -172,43 +185,46 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             CrearCeldaTexto(r, 1, act.Actividad, alt ? styles.TextoAlt : styles.Texto);
             CrearCeldaNumero(r, 2, act.TotalRegistros, alt ? styles.EnteroAlt : styles.Entero);
             CrearCeldaNumero(r, 3, pct, alt ? styles.PorcentajeAlt : styles.Porcentaje);
+            CrearCeldaNumero(r, 4, (double)act.Ml, alt ? styles.DecimalAlt : styles.Decimal);
+            CrearCeldaNumero(r, 5, (double)act.M2, alt ? styles.DecimalAlt : styles.Decimal);
+            CrearCeldaNumero(r, 6, (double)act.Kg, alt ? styles.DecimalAlt : styles.Decimal);
         }
 
         var actDataEnd = rowIdx - 1;
         if (actividadesOrdenadas.Count > 0)
         {
-            var chartRowStart = Math.Max(20, catSectionStart + 10);
             AgregarGraficaBarras(
                 shResumen,
                 titulo: "Frecuencia de Acciones en Sitio",
                 serieTitulo: "Registros con acción",
-                col1: 7, row1: chartRowStart, col2: 14, row2: chartRowStart + 16,
+                col1: 8, row1: 67, col2: 15, row2: 83,
                 catStartRow: actDataStart, catEndRow: actDataEnd, catCol: 1,
                 valStartRow: actDataStart, valEndRow: actDataEnd, valCol: 2,
                 horizontal: true,
-                colorRgb: ColorDorado);
+                colorRgb: _branding.ColorSecundario);
         }
 
         shResumen.ForceFormulaRecalculation = true;
 
         // ============================================================
-        // HOJA 2: Evolución Temporal
+        // HOJA 2: Evolución Temporal (barras para las 4 métricas)
         // ============================================================
         var shEvol = (XSSFSheet)wb.CreateSheet("Evolución Temporal");
         shEvol.DisplayGridlines = true;
-        ConfigurarAnchos(shEvol, [18, 14, 15, 15, 15, 17, 3, 14, 14, 14, 14, 14, 14, 14]);
+        ConfigurarAnchos(shEvol, [18, 14, 15, 15, 15, 16, 14, 3, 14, 14, 14, 14, 14, 14, 14]);
 
-        EscribirBanner(shEvol, styles, 13,
-            "EVOLUCIÓN TEMPORAL DE INDICADORES",
-            $"Periodo: {periodoTexto}   |   Métrica graficada: {metricaInfo.Label} ({metricaInfo.Unidad})");
+        EscribirBanner(shEvol, styles, 14,
+            "EVOLUCIÓN TEMPORAL DE TODOS LOS INDICADORES",
+            $"Periodo: {periodoTexto}   |   Barras por periodo para kg, m³, ml y m²");
 
         var evolRow = 3;
         var nextChartRow = 3;
+        var graficarSerieMensual = estadisticas.SeriesPorMes.Count > 1;
 
         if (estadisticas.SeriesPorMes.Count > 0)
         {
-            EscribirTituloSeccion(shEvol, styles, evolRow++, 5, "SERIE MENSUAL");
-            EscribirEncabezados(shEvol, styles, evolRow++, ["Periodo", "Actividades", "Barrido (ml)", "Área (m²)", "Volumen (m³)", "Peso (kg)"]);
+            EscribirTituloSeccion(shEvol, styles, evolRow++, 6, "SERIE MENSUAL");
+            EscribirEncabezados(shEvol, styles, evolRow++, ["Periodo", "Actividades", "Barrido (ml)", "Área (m²)", "Volumen (m³)", "Peso (kg)", "Toneladas (t)"]);
 
             var mesStart = evolRow;
             var mesesOrdenados = estadisticas.SeriesPorMes
@@ -230,6 +246,7 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
                 CrearCeldaNumero(r, 3, (double)m.M2, alt ? styles.DecimalAlt : styles.Decimal);
                 CrearCeldaNumero(r, 4, (double)m.M3, alt ? styles.DecimalAlt : styles.Decimal);
                 CrearCeldaNumero(r, 5, (double)m.Kg, alt ? styles.DecimalAlt : styles.Decimal);
+                CrearCeldaFormula(r, 6, $"F{evolRow}/1000", alt ? styles.DecimalAlt : styles.Decimal);
             }
 
             var mesEnd = evolRow - 1;
@@ -240,25 +257,20 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             CrearCeldaFormula(rTotMes, 3, $"SUM(D{mesStart + 1}:D{mesEnd + 1})", styles.TotalDecimal);
             CrearCeldaFormula(rTotMes, 4, $"SUM(E{mesStart + 1}:E{mesEnd + 1})", styles.TotalDecimal);
             CrearCeldaFormula(rTotMes, 5, $"SUM(F{mesStart + 1}:F{mesEnd + 1})", styles.TotalDecimal);
+            CrearCeldaFormula(rTotMes, 6, $"SUM(G{mesStart + 1}:G{mesEnd + 1})", styles.TotalDecimal);
 
-            AgregarGraficaBarras(
-                shEvol,
-                titulo: $"Evolución Mensual — {metricaInfo.Label} ({metricaInfo.Unidad})",
-                serieTitulo: $"{metricaInfo.Label} ({metricaInfo.Unidad})",
-                col1: 7, row1: nextChartRow, col2: 14, row2: nextChartRow + 16,
-                catStartRow: mesStart, catEndRow: mesEnd, catCol: 0,
-                valStartRow: mesStart, valEndRow: mesEnd, valCol: metricaInfo.ColIndexResumen,
-                horizontal: false,
-                colorRgb: ColorGuindo);
+            if (graficarSerieMensual)
+            {
+                AgregarBloqueCuatroGraficasBarras(shEvol, "Evolución Mensual", mesStart, mesEnd, ref nextChartRow);
+            }
 
-            nextChartRow += 18;
             evolRow++;
         }
 
         if (estadisticas.SeriesPorFecha.Count > 0)
         {
-            EscribirTituloSeccion(shEvol, styles, evolRow++, 5, "SERIE DIARIA");
-            EscribirEncabezados(shEvol, styles, evolRow++, ["Fecha", "Actividades", "Barrido (ml)", "Área (m²)", "Volumen (m³)", "Peso (kg)"]);
+            EscribirTituloSeccion(shEvol, styles, evolRow++, 6, "SERIE DIARIA");
+            EscribirEncabezados(shEvol, styles, evolRow++, ["Fecha", "Actividades", "Barrido (ml)", "Área (m²)", "Volumen (m³)", "Peso (kg)", "Toneladas (t)"]);
 
             var diaStart = evolRow;
             var diasOrdenados = estadisticas.SeriesPorFecha.OrderBy(d => d.Fecha).ToList();
@@ -274,6 +286,7 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
                 CrearCeldaNumero(r, 3, (double)d.M2, alt ? styles.DecimalAlt : styles.Decimal);
                 CrearCeldaNumero(r, 4, (double)d.M3, alt ? styles.DecimalAlt : styles.Decimal);
                 CrearCeldaNumero(r, 5, (double)d.Kg, alt ? styles.DecimalAlt : styles.Decimal);
+                CrearCeldaFormula(r, 6, $"F{evolRow}/1000", alt ? styles.DecimalAlt : styles.Decimal);
             }
 
             var diaEnd = evolRow - 1;
@@ -284,25 +297,38 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             CrearCeldaFormula(rTotDia, 3, $"SUM(D{diaStart + 1}:D{diaEnd + 1})", styles.TotalDecimal);
             CrearCeldaFormula(rTotDia, 4, $"SUM(E{diaStart + 1}:E{diaEnd + 1})", styles.TotalDecimal);
             CrearCeldaFormula(rTotDia, 5, $"SUM(F{diaStart + 1}:F{diaEnd + 1})", styles.TotalDecimal);
+            CrearCeldaFormula(rTotDia, 6, $"SUM(G{diaStart + 1}:G{diaEnd + 1})", styles.TotalDecimal);
 
-            AgregarGraficaLineas(
-                shEvol,
-                titulo: $"Evolución Diaria — {metricaInfo.Label} ({metricaInfo.Unidad})",
-                serieTitulo: $"{metricaInfo.Label} ({metricaInfo.Unidad})",
-                col1: 7, row1: nextChartRow, col2: 14, row2: nextChartRow + 16,
-                catStartRow: diaStart, catEndRow: diaEnd, catCol: 0,
-                valStartRow: diaStart, valEndRow: diaEnd, valCol: metricaInfo.ColIndexResumen,
-                colorRgb: ColorDorado);
+            if (!graficarSerieMensual)
+            {
+                AgregarBloqueCuatroGraficasBarras(shEvol, "Evolución Diaria", diaStart, diaEnd, ref nextChartRow);
+            }
+            else
+            {
+                AgregarGraficaBarras(
+                    shEvol,
+                    titulo: $"Evolución Diaria — {metricaInfo.Label} ({metricaInfo.Unidad})",
+                    serieTitulo: $"{metricaInfo.Label} ({metricaInfo.Unidad})",
+                    col1: 8, row1: nextChartRow, col2: 15, row2: nextChartRow + 15,
+                    catStartRow: diaStart, catEndRow: diaEnd, catCol: 0,
+                    valStartRow: diaStart, valEndRow: diaEnd, valCol: metricaInfo.ColIndexResumen,
+                    horizontal: false,
+                    colorRgb: _branding.ColorSecundario);
+            }
         }
 
         shEvol.ForceFormulaRecalculation = true;
 
         // ============================================================
-        // HOJA 3: Detalle de Registros
+        // HOJA 3: Detalle de Registros (con protección de memoria)
         // ============================================================
+        var notaTope = estadisticas.Totales.TotalRegistros > registros.Count
+            ? $"Mostrando {registros.Count:N0} registros más recientes de {estadisticas.Totales.TotalRegistros:N0} totales (filtra por año o mes para ver todo el detalle)"
+            : $"Total exportado: {registros.Count:N0} registros";
+
         EscribirHojaRegistros(wb, styles, "Detalle de Registros",
             "DETALLE DE REGISTROS OPERATIVOS",
-            $"Periodo: {periodoTexto}   |   Total exportado: {registros.Count:N0} registros",
+            $"Periodo: {periodoTexto}   |   {notaTope}",
             registros);
 
         wb.SetForceFormulaRecalculation(true);
@@ -320,22 +346,23 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
         var resB = await _estadisticasService.ObtenerEstadisticasAsync(request.FiltroB);
 
         using var wb = new XSSFWorkbook();
-        var styles = new ExcelStyles(wb);
-        var generadoTexto = $"Generado el {DateTime.Now:dd/MM/yyyy HH:mm} · Métrica principal: {metricaInfo.Label} ({metricaInfo.Unidad})";
+        var styles = new ExcelStyles(wb, _branding);
+        var ahoraLocal = _branding.AhoraLocal();
+        var generadoTexto = $"Generado el {ahoraLocal:dd/MM/yyyy HH:mm} (hora local) · Incluye todos los indicadores (kg, m³, ml, m²)";
 
         // ============================================================
         // HOJA 1: Comparativa y Gráficas
         // ============================================================
         var shComp = (XSSFSheet)wb.CreateSheet("Comparativa y Gráficas");
         shComp.DisplayGridlines = true;
-        ConfigurarAnchos(shComp, [26, 18, 18, 16, 14, 3, 14, 14, 14, 14, 14, 14, 14, 14]);
+        ConfigurarAnchos(shComp, [26, 16, 16, 15, 14, 3, 14, 14, 14, 14, 14, 14, 14, 14]);
 
         EscribirBanner(shComp, styles, 13,
             $"COMPARATIVA DE PERIODOS: {etiquetaA.ToUpperInvariant()} vs {etiquetaB.ToUpperInvariant()}",
             generadoTexto);
 
         var rowIdx = 3;
-        EscribirTituloSeccion(shComp, styles, rowIdx++, 4, "RESUMEN DE INDICADORES CLAVE");
+        EscribirTituloSeccion(shComp, styles, rowIdx++, 4, "RESUMEN DE TODOS LOS INDICADORES CLAVE");
         EscribirEncabezados(shComp, styles, rowIdx++, ["Indicador", etiquetaA, etiquetaB, "Diferencia", "Variación %"]);
 
         var kpisComp = new (string Nombre, double ValA, double ValB, bool EsEntero)[]
@@ -344,7 +371,8 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             ("Barrido lineal (ml)", (double)resA.Totales.Ml, (double)resB.Totales.Ml, false),
             ("Superficie atendida (m²)", (double)resA.Totales.M2, (double)resB.Totales.M2, false),
             ("Volumen retirado (m³)", (double)resA.Totales.M3, (double)resB.Totales.M3, false),
-            ("Peso recolectado (kg)", (double)resA.Totales.Kg, (double)resB.Totales.Kg, false)
+            ("Peso recolectado (kg)", (double)resA.Totales.Kg, (double)resB.Totales.Kg, false),
+            ("Peso en toneladas (t)", (double)resA.Totales.Kg / 1000d, (double)resB.Totales.Kg / 1000d, false)
         };
 
         for (int i = 0; i < kpisComp.Length; i++)
@@ -365,65 +393,75 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
 
         rowIdx++;
 
-        // Comparativa por Categoría
-        EscribirTituloSeccion(shComp, styles, rowIdx++, 4, $"COMPARATIVA POR CATEGORÍA ({metricaInfo.Label.ToUpperInvariant()} - {metricaInfo.Unidad})");
-        EscribirEncabezados(shComp, styles, rowIdx++, ["Categoría", etiquetaA, etiquetaB, "Diferencia", "Variación %"]);
+        // Comparativa por Categoría para las 4 métricas principales (kg, m³, ml, m²)
+        var metricasBloque = new[]
+        {
+            ResolverMetrica("kg"),
+            ResolverMetrica("m3"),
+            ResolverMetrica("ml"),
+            ResolverMetrica("m2")
+        };
 
-        var mapCatA = resA.PorCategoria.ToDictionary(c => c.Categoria, c => ObtenerValorMetrica(c, metricaInfo.Key), StringComparer.OrdinalIgnoreCase);
-        var mapCatB = resB.PorCategoria.ToDictionary(c => c.Categoria, c => ObtenerValorMetrica(c, metricaInfo.Key), StringComparer.OrdinalIgnoreCase);
-        var categoriasUnion = mapCatA.Keys.Union(mapCatB.Keys, StringComparer.OrdinalIgnoreCase)
-            .Select(nombre => new
+        var compChartRow = 3;
+        foreach (var mInfo in metricasBloque)
+        {
+            EscribirTituloSeccion(shComp, styles, rowIdx++, 4, $"CATEGORÍAS — {mInfo.Label.ToUpperInvariant()} ({mInfo.Unidad})");
+            EscribirEncabezados(shComp, styles, rowIdx++, ["Categoría", etiquetaA, etiquetaB, "Diferencia", "Variación %"]);
+
+            var mapCatA = resA.PorCategoria.ToDictionary(c => c.Categoria, c => ObtenerValorMetrica(c, mInfo.Key), StringComparer.OrdinalIgnoreCase);
+            var mapCatB = resB.PorCategoria.ToDictionary(c => c.Categoria, c => ObtenerValorMetrica(c, mInfo.Key), StringComparer.OrdinalIgnoreCase);
+            var categoriasUnion = mapCatA.Keys.Union(mapCatB.Keys, StringComparer.OrdinalIgnoreCase)
+                .Select(nombre => new
+                {
+                    Nombre = nombre,
+                    ValA = mapCatA.GetValueOrDefault(nombre),
+                    ValB = mapCatB.GetValueOrDefault(nombre)
+                })
+                .Where(x => x.ValA > 0 || x.ValB > 0)
+                .OrderByDescending(x => x.ValA + x.ValB)
+                .ToList();
+
+            var catStart = rowIdx;
+            for (int i = 0; i < categoriasUnion.Count; i++)
             {
-                Nombre = nombre,
-                ValA = mapCatA.GetValueOrDefault(nombre),
-                ValB = mapCatB.GetValueOrDefault(nombre)
-            })
-            .Where(x => x.ValA > 0 || x.ValB > 0)
-            .OrderByDescending(x => x.ValA + x.ValB)
-            .ToList();
+                var item = categoriasUnion[i];
+                var excelRow = rowIdx + 1;
+                var r = shComp.CreateRow(rowIdx++);
+                var alt = i % 2 == 1;
+                var numStyle = alt ? styles.DecimalAlt : styles.Decimal;
 
-        var catStart = rowIdx;
-        for (int i = 0; i < categoriasUnion.Count; i++)
-        {
-            var item = categoriasUnion[i];
-            var excelRow = rowIdx + 1;
-            var r = shComp.CreateRow(rowIdx++);
-            var alt = i % 2 == 1;
-            var numStyle = metricaInfo.EsEntero
-                ? (alt ? styles.EnteroAlt : styles.Entero)
-                : (alt ? styles.DecimalAlt : styles.Decimal);
+                CrearCeldaTexto(r, 0, item.Nombre, alt ? styles.TextoAlt : styles.Texto);
+                CrearCeldaNumero(r, 1, item.ValA, numStyle);
+                CrearCeldaNumero(r, 2, item.ValB, numStyle);
+                CrearCeldaFormula(r, 3, $"B{excelRow}-C{excelRow}", numStyle);
+                CrearCeldaFormula(r, 4, $"IF(C{excelRow}=0,0,(B{excelRow}-C{excelRow})/ABS(C{excelRow}))", alt ? styles.PorcentajeVariacionAlt : styles.PorcentajeVariacion);
+            }
 
-            CrearCeldaTexto(r, 0, item.Nombre, alt ? styles.TextoAlt : styles.Texto);
-            CrearCeldaNumero(r, 1, item.ValA, numStyle);
-            CrearCeldaNumero(r, 2, item.ValB, numStyle);
-            CrearCeldaFormula(r, 3, $"B{excelRow}-C{excelRow}", numStyle);
-            CrearCeldaFormula(r, 4, $"IF(C{excelRow}=0,0,(B{excelRow}-C{excelRow})/ABS(C{excelRow}))", alt ? styles.PorcentajeVariacionAlt : styles.PorcentajeVariacion);
+            var catEnd = rowIdx - 1;
+            if (categoriasUnion.Count > 0)
+            {
+                var rTot = shComp.CreateRow(rowIdx++);
+                var totExcelRow = rowIdx;
+                CrearCeldaTexto(rTot, 0, "TOTAL", styles.TotalTexto);
+                CrearCeldaFormula(rTot, 1, $"SUM(B{catStart + 1}:B{catEnd + 1})", styles.TotalDecimal);
+                CrearCeldaFormula(rTot, 2, $"SUM(C{catStart + 1}:C{catEnd + 1})", styles.TotalDecimal);
+                CrearCeldaFormula(rTot, 3, $"B{totExcelRow}-C{totExcelRow}", styles.TotalDecimal);
+                CrearCeldaFormula(rTot, 4, $"IF(C{totExcelRow}=0,0,(B{totExcelRow}-C{totExcelRow})/ABS(C{totExcelRow}))", styles.TotalPorcentaje);
+
+                AgregarGraficaComparativa(
+                    shComp,
+                    titulo: $"Categorías — {mInfo.Label} ({mInfo.Unidad})",
+                    serieTituloA: etiquetaA,
+                    serieTituloB: etiquetaB,
+                    col1: 6, row1: compChartRow, col2: 14, row2: compChartRow + 15,
+                    catStartRow: catStart, catEndRow: catEnd, catCol: 0,
+                    valColA: 1, valColB: 2,
+                    horizontal: false);
+                compChartRow += 17;
+            }
+
+            rowIdx++;
         }
-
-        var catEnd = rowIdx - 1;
-        if (categoriasUnion.Count > 0)
-        {
-            var rTot = shComp.CreateRow(rowIdx++);
-            var totExcelRow = rowIdx;
-            var totStyle = metricaInfo.EsEntero ? styles.TotalEntero : styles.TotalDecimal;
-            CrearCeldaTexto(rTot, 0, "TOTAL", styles.TotalTexto);
-            CrearCeldaFormula(rTot, 1, $"SUM(B{catStart + 1}:B{catEnd + 1})", totStyle);
-            CrearCeldaFormula(rTot, 2, $"SUM(C{catStart + 1}:C{catEnd + 1})", totStyle);
-            CrearCeldaFormula(rTot, 3, $"B{totExcelRow}-C{totExcelRow}", totStyle);
-            CrearCeldaFormula(rTot, 4, $"IF(C{totExcelRow}=0,0,(B{totExcelRow}-C{totExcelRow})/ABS(C{totExcelRow}))", styles.TotalPorcentaje);
-
-            AgregarGraficaComparativa(
-                shComp,
-                titulo: $"Categorías: {etiquetaA} vs {etiquetaB} ({metricaInfo.Unidad})",
-                serieTituloA: etiquetaA,
-                serieTituloB: etiquetaB,
-                col1: 6, row1: 3, col2: 14, row2: 19,
-                catStartRow: catStart, catEndRow: catEnd, catCol: 0,
-                valColA: 1, valColB: 2,
-                horizontal: false);
-        }
-
-        rowIdx++;
 
         // Comparativa de Acciones en sitio
         EscribirTituloSeccion(shComp, styles, rowIdx++, 4, "COMPARATIVA DE ACCIONES EN SITIO (FRECUENCIA)");
@@ -464,7 +502,7 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
                 titulo: $"Acciones en Sitio: {etiquetaA} vs {etiquetaB}",
                 serieTituloA: etiquetaA,
                 serieTituloB: etiquetaB,
-                col1: 6, row1: 21, col2: 14, row2: 38,
+                col1: 6, row1: compChartRow, col2: 14, row2: compChartRow + 16,
                 catStartRow: actStart, catEndRow: actEnd, catCol: 0,
                 valColA: 1, valColB: 2,
                 horizontal: true);
@@ -473,11 +511,11 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
         shComp.ForceFormulaRecalculation = true;
 
         // ============================================================
-        // HOJA 2: Evolución Comparada (subperiodos lado a lado)
+        // HOJA 2: Evolución Comparada (todas las 4 métricas)
         // ============================================================
         var shSub = (XSSFSheet)wb.CreateSheet("Evolución Comparada");
         shSub.DisplayGridlines = true;
-        ConfigurarAnchos(shSub, [20, 18, 18, 16, 14, 3, 14, 14, 14, 14, 14, 14, 14, 14]);
+        ConfigurarAnchos(shSub, [20, 16, 16, 15, 14, 3, 14, 14, 14, 14, 14, 14, 14, 14]);
 
         var subTitulo = tipo switch
         {
@@ -490,50 +528,55 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             $"{subTitulo} — {etiquetaA.ToUpperInvariant()} vs {etiquetaB.ToUpperInvariant()}",
             generadoTexto);
 
-        var subRows = ConstruirSubperiodosComparativos(tipo, resA, resB, metricaInfo.Key);
         var subRowIdx = 3;
-        EscribirTituloSeccion(shSub, styles, subRowIdx++, 4, $"{subTitulo} ({metricaInfo.Label} - {metricaInfo.Unidad})");
-        EscribirEncabezados(shSub, styles, subRowIdx++, ["Subperiodo", etiquetaA, etiquetaB, "Diferencia", "Variación %"]);
+        var subChartRow = 3;
 
-        var subDataStart = subRowIdx;
-        for (int i = 0; i < subRows.Count; i++)
+        foreach (var mInfo in metricasBloque)
         {
-            var item = subRows[i];
-            var excelRow = subRowIdx + 1;
-            var r = shSub.CreateRow(subRowIdx++);
-            var alt = i % 2 == 1;
-            var numStyle = metricaInfo.EsEntero
-                ? (alt ? styles.EnteroAlt : styles.Entero)
-                : (alt ? styles.DecimalAlt : styles.Decimal);
+            var subRows = ConstruirSubperiodosComparativos(tipo, resA, resB, mInfo.Key);
+            EscribirTituloSeccion(shSub, styles, subRowIdx++, 4, $"{subTitulo} ({mInfo.Label} - {mInfo.Unidad})");
+            EscribirEncabezados(shSub, styles, subRowIdx++, ["Subperiodo", etiquetaA, etiquetaB, "Diferencia", "Variación %"]);
 
-            CrearCeldaTexto(r, 0, item.Label, alt ? styles.TextoAlt : styles.Texto);
-            CrearCeldaNumero(r, 1, item.ValA, numStyle);
-            CrearCeldaNumero(r, 2, item.ValB, numStyle);
-            CrearCeldaFormula(r, 3, $"B{excelRow}-C{excelRow}", numStyle);
-            CrearCeldaFormula(r, 4, $"IF(C{excelRow}=0,0,(B{excelRow}-C{excelRow})/ABS(C{excelRow}))", alt ? styles.PorcentajeVariacionAlt : styles.PorcentajeVariacion);
-        }
+            var subDataStart = subRowIdx;
+            for (int i = 0; i < subRows.Count; i++)
+            {
+                var item = subRows[i];
+                var excelRow = subRowIdx + 1;
+                var r = shSub.CreateRow(subRowIdx++);
+                var alt = i % 2 == 1;
+                var numStyle = alt ? styles.DecimalAlt : styles.Decimal;
 
-        var subDataEnd = subRowIdx - 1;
-        if (subRows.Count > 0)
-        {
-            var rTotSub = shSub.CreateRow(subRowIdx++);
-            var totRowNum = subRowIdx;
-            var totStyle = metricaInfo.EsEntero ? styles.TotalEntero : styles.TotalDecimal;
-            CrearCeldaTexto(rTotSub, 0, "TOTAL", styles.TotalTexto);
-            CrearCeldaFormula(rTotSub, 1, $"SUM(B{subDataStart + 1}:B{subDataEnd + 1})", totStyle);
-            CrearCeldaFormula(rTotSub, 2, $"SUM(C{subDataStart + 1}:C{subDataEnd + 1})", totStyle);
-            CrearCeldaFormula(rTotSub, 3, $"B{totRowNum}-C{totRowNum}", totStyle);
-            CrearCeldaFormula(rTotSub, 4, $"IF(C{totRowNum}=0,0,(B{totRowNum}-C{totRowNum})/ABS(C{totRowNum}))", styles.TotalPorcentaje);
+                CrearCeldaTexto(r, 0, item.Label, alt ? styles.TextoAlt : styles.Texto);
+                CrearCeldaNumero(r, 1, item.ValA, numStyle);
+                CrearCeldaNumero(r, 2, item.ValB, numStyle);
+                CrearCeldaFormula(r, 3, $"B{excelRow}-C{excelRow}", numStyle);
+                CrearCeldaFormula(r, 4, $"IF(C{excelRow}=0,0,(B{excelRow}-C{excelRow})/ABS(C{excelRow}))", alt ? styles.PorcentajeVariacionAlt : styles.PorcentajeVariacion);
+            }
 
-            AgregarGraficaComparativa(
-                shSub,
-                titulo: $"{subTitulo} ({metricaInfo.Label} - {metricaInfo.Unidad})",
-                serieTituloA: etiquetaA,
-                serieTituloB: etiquetaB,
-                col1: 6, row1: 3, col2: 14, row2: 22,
-                catStartRow: subDataStart, catEndRow: subDataEnd, catCol: 0,
-                valColA: 1, valColB: 2,
-                horizontal: false);
+            var subDataEnd = subRowIdx - 1;
+            if (subRows.Count > 0)
+            {
+                var rTotSub = shSub.CreateRow(subRowIdx++);
+                var totRowNum = subRowIdx;
+                CrearCeldaTexto(rTotSub, 0, "TOTAL", styles.TotalTexto);
+                CrearCeldaFormula(rTotSub, 1, $"SUM(B{subDataStart + 1}:B{subDataEnd + 1})", styles.TotalDecimal);
+                CrearCeldaFormula(rTotSub, 2, $"SUM(C{subDataStart + 1}:C{subDataEnd + 1})", styles.TotalDecimal);
+                CrearCeldaFormula(rTotSub, 3, $"B{totRowNum}-C{totRowNum}", styles.TotalDecimal);
+                CrearCeldaFormula(rTotSub, 4, $"IF(C{totRowNum}=0,0,(B{totRowNum}-C{totRowNum})/ABS(C{totRowNum}))", styles.TotalPorcentaje);
+
+                AgregarGraficaComparativa(
+                    shSub,
+                    titulo: $"{subTitulo} — {mInfo.Label} ({mInfo.Unidad})",
+                    serieTituloA: etiquetaA,
+                    serieTituloB: etiquetaB,
+                    col1: 6, row1: subChartRow, col2: 14, row2: subChartRow + 15,
+                    catStartRow: subDataStart, catEndRow: subDataEnd, catCol: 0,
+                    valColA: 1, valColB: 2,
+                    horizontal: false);
+                subChartRow += 17;
+            }
+
+            subRowIdx++;
         }
 
         shSub.ForceFormulaRecalculation = true;
@@ -543,22 +586,20 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
 
     public async Task<byte[]> GenerarExcelBuscadorAsync(EstadisticasRegistrosQuery filtro)
     {
-        var registros = await _estadisticasService.ObtenerRegistrosParaExportarAsync(filtro);
+        var registros = await _estadisticasService.ObtenerRegistrosParaExportarAsync(filtro, MaxFilasDetalleExcel);
 
         using var wb = new XSSFWorkbook();
-        var styles = new ExcelStyles(wb);
+        var styles = new ExcelStyles(wb, _branding);
         var criteriosTexto = DescribirFiltroBusqueda(filtro);
+        var ahoraLocal = _branding.AhoraLocal();
 
-        // ============================================================
-        // HOJA 1: Resumen Búsqueda
-        // ============================================================
         var shRes = (XSSFSheet)wb.CreateSheet("Resumen Búsqueda");
         shRes.DisplayGridlines = true;
-        ConfigurarAnchos(shRes, [26, 15, 15, 15, 15, 17, 3, 14, 14, 14, 14, 14, 14, 14]);
+        ConfigurarAnchos(shRes, [26, 14, 15, 15, 15, 16, 14, 3, 14, 14, 14, 14, 14, 14, 14]);
 
-        EscribirBanner(shRes, styles, 13,
-            "REPORTE DE BÚSQUEDA — UBICACIONES, FOLIOS Y SOLICITUDES",
-            $"Criterios: {criteriosTexto}   |   Generado el {DateTime.Now:dd/MM/yyyy HH:mm}");
+        EscribirBanner(shRes, styles, 14,
+            $"REPORTE DE BÚSQUEDA — {_branding.InstitutionTitle}",
+            $"Criterios: {criteriosTexto}   |   Generado el {ahoraLocal:dd/MM/yyyy HH:mm} (hora local)");
 
         var totalMl = registros.Sum(r => (double)r.Ml);
         var totalM2 = registros.Sum(r => (double)r.M2);
@@ -566,7 +607,7 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
         var totalKg = registros.Sum(r => (double)r.Kg);
 
         var rowIdx = 3;
-        EscribirTituloSeccion(shRes, styles, rowIdx++, 5, "TOTALES DE RESULTADOS ENCONTRADOS");
+        EscribirTituloSeccion(shRes, styles, rowIdx++, 6, "TOTALES DE RESULTADOS ENCONTRADOS");
         EscribirEncabezados(shRes, styles, rowIdx++, ["Indicador", "Total", "Unidad"]);
 
         var kpis = new (string Nombre, double Valor, string Unidad, bool EsEntero)[]
@@ -575,7 +616,8 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             ("Barrido lineal", totalMl, "ml", false),
             ("Superficie atendida", totalM2, "m²", false),
             ("Volumen retirado", totalM3, "m³", false),
-            ("Peso recolectado", totalKg, "kg", false)
+            ("Peso recolectado", totalKg, "kg", false),
+            ("Peso en toneladas", totalKg / 1000d, "t", false)
         };
 
         for (int i = 0; i < kpis.Length; i++)
@@ -591,7 +633,6 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
 
         rowIdx++;
 
-        // Por Categoría
         var porCat = registros
             .GroupBy(r => string.IsNullOrWhiteSpace(r.Categoria) ? "Otros" : r.Categoria)
             .Select(g => new
@@ -607,8 +648,8 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             .ThenByDescending(x => x.Total)
             .ToList();
 
-        EscribirTituloSeccion(shRes, styles, rowIdx++, 5, "DESGLOSE POR CATEGORÍA");
-        EscribirEncabezados(shRes, styles, rowIdx++, ["Categoría", "Actividades", "Barrido (ml)", "Área (m²)", "Volumen (m³)", "Peso (kg)"]);
+        EscribirTituloSeccion(shRes, styles, rowIdx++, 6, "DESGLOSE POR CATEGORÍA (TODOS LOS VALORES)");
+        EscribirEncabezados(shRes, styles, rowIdx++, ["Categoría", "Actividades", "Barrido (ml)", "Área (m²)", "Volumen (m³)", "Peso (kg)", "Toneladas (t)"]);
 
         var catStart = rowIdx;
         for (int i = 0; i < porCat.Count; i++)
@@ -622,9 +663,11 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             CrearCeldaNumero(r, 3, c.M2, alt ? styles.DecimalAlt : styles.Decimal);
             CrearCeldaNumero(r, 4, c.M3, alt ? styles.DecimalAlt : styles.Decimal);
             CrearCeldaNumero(r, 5, c.Kg, alt ? styles.DecimalAlt : styles.Decimal);
+            CrearCeldaFormula(r, 6, $"F{rowIdx}/1000", alt ? styles.DecimalAlt : styles.Decimal);
         }
 
         var catEnd = rowIdx - 1;
+        var nextBusqChartRow = 3;
         if (porCat.Count > 0)
         {
             var rTot = shRes.CreateRow(rowIdx++);
@@ -634,35 +677,30 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             CrearCeldaFormula(rTot, 3, $"SUM(D{catStart + 1}:D{catEnd + 1})", styles.TotalDecimal);
             CrearCeldaFormula(rTot, 4, $"SUM(E{catStart + 1}:E{catEnd + 1})", styles.TotalDecimal);
             CrearCeldaFormula(rTot, 5, $"SUM(F{catStart + 1}:F{catEnd + 1})", styles.TotalDecimal);
+            CrearCeldaFormula(rTot, 6, $"SUM(G{catStart + 1}:G{catEnd + 1})", styles.TotalDecimal);
 
-            AgregarGraficaBarras(
-                shRes,
-                titulo: "Actividades Encontradas por Categoría",
-                serieTitulo: "Actividades",
-                col1: 7, row1: 3, col2: 14, row2: 18,
-                catStartRow: catStart, catEndRow: catEnd, catCol: 0,
-                valStartRow: catStart, valEndRow: catEnd, valCol: 1,
-                horizontal: false,
-                colorRgb: ColorGuindo);
+            AgregarBloqueCuatroGraficasBarras(shRes, "Búsqueda por Categoría", catStart, catEnd, ref nextBusqChartRow);
         }
 
         rowIdx++;
 
-        // Por Cuadrilla
         var porCuadrilla = registros
             .GroupBy(r => r.NoCuadrilla.HasValue ? $"Cuadrilla {r.NoCuadrilla.Value}" : "Sin asignar")
             .Select(g => new
             {
                 Cuadrilla = g.Key,
                 Total = g.Count(),
+                Ml = g.Sum(x => (double)x.Ml),
+                M2 = g.Sum(x => (double)x.M2),
+                M3 = g.Sum(x => (double)x.M3),
                 Kg = g.Sum(x => (double)x.Kg)
             })
             .OrderByDescending(x => x.Total)
             .Take(15)
             .ToList();
 
-        EscribirTituloSeccion(shRes, styles, rowIdx++, 5, "DISTRIBUCIÓN POR CUADRILLA");
-        EscribirEncabezados(shRes, styles, rowIdx++, ["Cuadrilla", "Actividades", "Peso (kg)"]);
+        EscribirTituloSeccion(shRes, styles, rowIdx++, 6, "DISTRIBUCIÓN POR CUADRILLA");
+        EscribirEncabezados(shRes, styles, rowIdx++, ["Cuadrilla", "Actividades", "Barrido (ml)", "Área (m²)", "Volumen (m³)", "Peso (kg)"]);
 
         var cuadStart = rowIdx;
         for (int i = 0; i < porCuadrilla.Count; i++)
@@ -672,7 +710,10 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             var alt = i % 2 == 1;
             CrearCeldaTexto(r, 0, cu.Cuadrilla, alt ? styles.TextoAlt : styles.Texto);
             CrearCeldaNumero(r, 1, cu.Total, alt ? styles.EnteroAlt : styles.Entero);
-            CrearCeldaNumero(r, 2, cu.Kg, alt ? styles.DecimalAlt : styles.Decimal);
+            CrearCeldaNumero(r, 2, cu.Ml, alt ? styles.DecimalAlt : styles.Decimal);
+            CrearCeldaNumero(r, 3, cu.M2, alt ? styles.DecimalAlt : styles.Decimal);
+            CrearCeldaNumero(r, 4, cu.M3, alt ? styles.DecimalAlt : styles.Decimal);
+            CrearCeldaNumero(r, 5, cu.Kg, alt ? styles.DecimalAlt : styles.Decimal);
         }
 
         var cuadEnd = rowIdx - 1;
@@ -682,25 +723,58 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
                 shRes,
                 titulo: "Actividades Encontradas por Cuadrilla",
                 serieTitulo: "Actividades",
-                col1: 7, row1: 20, col2: 14, row2: 36,
+                col1: 8, row1: nextBusqChartRow, col2: 15, row2: nextBusqChartRow + 16,
                 catStartRow: cuadStart, catEndRow: cuadEnd, catCol: 0,
                 valStartRow: cuadStart, valEndRow: cuadEnd, valCol: 1,
                 horizontal: true,
-                colorRgb: ColorDorado);
+                colorRgb: _branding.ColorSecundario);
         }
 
         shRes.ForceFormulaRecalculation = true;
 
-        // ============================================================
-        // HOJA 2: Resultados detallados
-        // ============================================================
         EscribirHojaRegistros(wb, styles, "Resultados",
             "RESULTADOS DE BÚSQUEDA OPERATIVA",
-            $"Criterios: {criteriosTexto}   |   Total encontrado: {registros.Count:N0} actividades",
+            $"Criterios: {criteriosTexto}   |   Exportados: {registros.Count:N0} registros (máx. {MaxFilasDetalleExcel:N0})",
             registros);
 
         wb.SetForceFormulaRecalculation(true);
         return GuardarLibroEnMemoria(wb);
+    }
+
+    private void AgregarBloqueCuatroGraficasBarras(
+        XSSFSheet sheet,
+        string prefijo,
+        int dataStart,
+        int dataEnd,
+        ref int nextRow)
+    {
+        AgregarGraficaBarras(sheet, $"{prefijo} — Peso recolectado (kg)", "Peso (kg)",
+            col1: 8, row1: nextRow, col2: 15, row2: nextRow + 15,
+            catStartRow: dataStart, catEndRow: dataEnd, catCol: 0,
+            valStartRow: dataStart, valEndRow: dataEnd, valCol: 5,
+            horizontal: false, colorRgb: _branding.ColorPrimario);
+        nextRow += 16;
+
+        AgregarGraficaBarras(sheet, $"{prefijo} — Volumen retirado (m³)", "Volumen (m³)",
+            col1: 8, row1: nextRow, col2: 15, row2: nextRow + 15,
+            catStartRow: dataStart, catEndRow: dataEnd, catCol: 0,
+            valStartRow: dataStart, valEndRow: dataEnd, valCol: 4,
+            horizontal: false, colorRgb: _branding.ColorSecundario);
+        nextRow += 16;
+
+        AgregarGraficaBarras(sheet, $"{prefijo} — Barrido lineal (ml)", "Barrido (ml)",
+            col1: 8, row1: nextRow, col2: 15, row2: nextRow + 15,
+            catStartRow: dataStart, catEndRow: dataEnd, catCol: 0,
+            valStartRow: dataStart, valEndRow: dataEnd, valCol: 2,
+            horizontal: false, colorRgb: _branding.ColorAcentoTercero);
+        nextRow += 16;
+
+        AgregarGraficaBarras(sheet, $"{prefijo} — Superficie atendida (m²)", "Área (m²)",
+            col1: 8, row1: nextRow, col2: 15, row2: nextRow + 15,
+            catStartRow: dataStart, catEndRow: dataEnd, catCol: 0,
+            valStartRow: dataStart, valEndRow: dataEnd, valCol: 3,
+            horizontal: false, colorRgb: _branding.ColorAcentoCuarto);
+        nextRow += 16;
     }
 
     private static void EscribirHojaRegistros(
@@ -816,58 +890,7 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
         chart.Plot(data);
     }
 
-    private static void AgregarGraficaLineas(
-        XSSFSheet sheet,
-        string titulo,
-        string serieTitulo,
-        int col1, int row1, int col2, int row2,
-        int catStartRow, int catEndRow, int catCol,
-        int valStartRow, int valEndRow, int valCol,
-        byte[] colorRgb)
-    {
-        if (catEndRow < catStartRow) return;
-
-        var drawing = (XSSFDrawing)sheet.CreateDrawingPatriarch();
-        var anchor = drawing.CreateAnchor(0, 0, 0, 0, col1, row1, col2, row2);
-        var chart = drawing.CreateChart(anchor);
-        chart.SetTitleText(titulo);
-
-        var legend = chart.GetOrAddLegend();
-        legend.Position = LegendPosition.Bottom;
-
-        var catAxis = chart.CreateCategoryAxis(AxisPosition.Bottom);
-        var valAxis = chart.CreateValueAxis(AxisPosition.Left);
-        valAxis.Crosses = AxisCrosses.AutoZero;
-
-        var data = (XDDFLineChartData<string, double>)chart.CreateData<string, double>(ChartTypes.LINE, catAxis, valAxis);
-        var catSource = XDDFDataSourcesFactory.FromStringCellRange(
-            sheet, new CellRangeAddress(catStartRow, catEndRow, catCol, catCol));
-        var valSource = XDDFDataSourcesFactory.FromNumericCellRange(
-            sheet, new CellRangeAddress(valStartRow, valEndRow, valCol, valCol));
-
-        var series = (XDDFLineChartData<string, double>.Series)data.AddSeries(catSource, valSource);
-        series.SetTitle(serieTitulo, null);
-        series.SetSmooth(false);
-        series.SetMarkerStyle(MarkerStyle.Circle);
-        series.SetMarkerSize(5);
-
-        var ctLineShape = new CT_ShapeProperties
-        {
-            ln = new CT_LineProperties
-            {
-                w = 28575, // 2.25 pt en EMUs
-                solidFill = new CT_SolidColorFillProperties
-                {
-                    srgbClr = new CT_SRgbColor { val = colorRgb }
-                }
-            }
-        };
-        series.SetShapeProperties(new XDDFShapeProperties(ctLineShape));
-
-        chart.Plot(data);
-    }
-
-    private static void AgregarGraficaComparativa(
+    private void AgregarGraficaComparativa(
         XSSFSheet sheet,
         string titulo,
         string serieTituloA,
@@ -908,11 +931,11 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
 
         var serieA = (XDDFBarChartData<string, double>.Series)data.AddSeries(catSource, valSourceA);
         serieA.SetTitle(serieTituloA, null);
-        AplicarColorSerie(serieA, ColorGuindo);
+        AplicarColorSerie(serieA, _branding.ColorPrimario);
 
         var serieB = (XDDFBarChartData<string, double>.Series)data.AddSeries(catSource, valSourceB);
         serieB.SetTitle(serieTituloB, null);
-        AplicarColorSerie(serieB, ColorDorado);
+        AplicarColorSerie(serieB, _branding.ColorSecundario);
 
         chart.Plot(data);
     }
@@ -972,7 +995,6 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             return DiasSemana.Select((label, idx) => (label, Math.Round(daysA[idx], 2), Math.Round(daysB[idx], 2))).ToList();
         }
 
-        // Mes: Semanas 1..5
         var bucketA = new double[5];
         var bucketB = new double[5];
         foreach (var item in resA.SeriesPorFecha)
@@ -1189,9 +1211,11 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
         public XSSFCellStyle TotalPorcentaje { get; }
 
         private readonly NPOI.OOXML.XSSF.UserModel.IIndexedColorMap _indexedColors;
+        private readonly BrandingConfig _branding;
 
-        public ExcelStyles(XSSFWorkbook wb)
+        public ExcelStyles(XSSFWorkbook wb, BrandingConfig branding)
         {
+            _branding = branding;
             _indexedColors = wb.GetStylesSource().IndexedColors;
             var dataFormat = wb.CreateDataFormat();
             var fmtEntero = dataFormat.GetFormat("#,##0");
@@ -1199,42 +1223,42 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             var fmtPct = dataFormat.GetFormat("0.0%");
             var fmtPctVar = dataFormat.GetFormat("+0.0%;-0.0%;0.0%");
 
-            var fontBanner = CrearFuente(wb, 13, true, ColorBlanco);
-            var fontSubtitulo = CrearFuente(wb, 10, false, ColorGuindoOscuro);
-            var fontSeccion = CrearFuente(wb, 10, true, ColorGuindo);
-            var fontHeader = CrearFuente(wb, 10, true, ColorBlanco);
-            var fontNormal = CrearFuente(wb, 10, false, ColorTextoOscuro);
-            var fontTotal = CrearFuente(wb, 10, true, ColorGuindo);
+            var fontBanner = CrearFuente(wb, 13, true, branding.ColorBlanco);
+            var fontSubtitulo = CrearFuente(wb, 10, false, branding.ColorPrimarioOscuro);
+            var fontSeccion = CrearFuente(wb, 10, true, branding.ColorPrimario);
+            var fontHeader = CrearFuente(wb, 10, true, branding.ColorBlanco);
+            var fontNormal = CrearFuente(wb, 10, false, branding.ColorTextoOscuro);
+            var fontTotal = CrearFuente(wb, 10, true, branding.ColorPrimario);
 
-            BannerTitulo = CrearEstilo(wb, fontBanner, ColorGuindo, HorizontalAlignment.Left);
-            BannerSubtitulo = CrearEstilo(wb, fontSubtitulo, ColorDoradoSuave, HorizontalAlignment.Left);
+            BannerTitulo = CrearEstilo(wb, fontBanner, branding.ColorPrimario, HorizontalAlignment.Left);
+            BannerSubtitulo = CrearEstilo(wb, fontSubtitulo, branding.ColorSecundarioSuave, HorizontalAlignment.Left);
             BannerSubtitulo.BorderBottom = BorderStyle.Medium;
-            BannerSubtitulo.SetBottomBorderColor(CrearColor(ColorDorado));
+            BannerSubtitulo.SetBottomBorderColor(CrearColor(branding.ColorSecundario));
 
-            SeccionTitulo = CrearEstilo(wb, fontSeccion, ColorGuindoSuave, HorizontalAlignment.Left);
+            SeccionTitulo = CrearEstilo(wb, fontSeccion, branding.ColorPrimarioSuave, HorizontalAlignment.Left);
             SeccionTitulo.BorderBottom = BorderStyle.Thin;
-            SeccionTitulo.SetBottomBorderColor(CrearColor(ColorGuindo));
+            SeccionTitulo.SetBottomBorderColor(CrearColor(branding.ColorPrimario));
 
-            EncabezadoTabla = CrearEstilo(wb, fontHeader, ColorGuindo, HorizontalAlignment.Center);
-            AplicarBordes(EncabezadoTabla, ColorGuindoOscuro);
+            EncabezadoTabla = CrearEstilo(wb, fontHeader, branding.ColorPrimario, HorizontalAlignment.Center);
+            AplicarBordes(EncabezadoTabla, branding.ColorPrimarioOscuro);
 
             Texto = CrearEstiloCelda(wb, fontNormal, null, HorizontalAlignment.Left, null);
-            TextoAlt = CrearEstiloCelda(wb, fontNormal, ColorGrisSuave, HorizontalAlignment.Left, null);
+            TextoAlt = CrearEstiloCelda(wb, fontNormal, branding.ColorGrisSuave, HorizontalAlignment.Left, null);
             TextoCentro = CrearEstiloCelda(wb, fontNormal, null, HorizontalAlignment.Center, null);
-            TextoCentroAlt = CrearEstiloCelda(wb, fontNormal, ColorGrisSuave, HorizontalAlignment.Center, null);
+            TextoCentroAlt = CrearEstiloCelda(wb, fontNormal, branding.ColorGrisSuave, HorizontalAlignment.Center, null);
 
             Entero = CrearEstiloCelda(wb, fontNormal, null, HorizontalAlignment.Right, fmtEntero);
-            EnteroAlt = CrearEstiloCelda(wb, fontNormal, ColorGrisSuave, HorizontalAlignment.Right, fmtEntero);
+            EnteroAlt = CrearEstiloCelda(wb, fontNormal, branding.ColorGrisSuave, HorizontalAlignment.Right, fmtEntero);
             EnteroCentro = CrearEstiloCelda(wb, fontNormal, null, HorizontalAlignment.Center, fmtEntero);
-            EnteroCentroAlt = CrearEstiloCelda(wb, fontNormal, ColorGrisSuave, HorizontalAlignment.Center, fmtEntero);
+            EnteroCentroAlt = CrearEstiloCelda(wb, fontNormal, branding.ColorGrisSuave, HorizontalAlignment.Center, fmtEntero);
 
             Decimal = CrearEstiloCelda(wb, fontNormal, null, HorizontalAlignment.Right, fmtDecimal);
-            DecimalAlt = CrearEstiloCelda(wb, fontNormal, ColorGrisSuave, HorizontalAlignment.Right, fmtDecimal);
+            DecimalAlt = CrearEstiloCelda(wb, fontNormal, branding.ColorGrisSuave, HorizontalAlignment.Right, fmtDecimal);
 
             Porcentaje = CrearEstiloCelda(wb, fontNormal, null, HorizontalAlignment.Right, fmtPct);
-            PorcentajeAlt = CrearEstiloCelda(wb, fontNormal, ColorGrisSuave, HorizontalAlignment.Right, fmtPct);
+            PorcentajeAlt = CrearEstiloCelda(wb, fontNormal, branding.ColorGrisSuave, HorizontalAlignment.Right, fmtPct);
             PorcentajeVariacion = CrearEstiloCelda(wb, fontNormal, null, HorizontalAlignment.Right, fmtPctVar);
-            PorcentajeVariacionAlt = CrearEstiloCelda(wb, fontNormal, ColorGrisSuave, HorizontalAlignment.Right, fmtPctVar);
+            PorcentajeVariacionAlt = CrearEstiloCelda(wb, fontNormal, branding.ColorGrisSuave, HorizontalAlignment.Right, fmtPctVar);
 
             TotalTexto = CrearEstiloTotal(wb, fontTotal, HorizontalAlignment.Left, null);
             TotalEntero = CrearEstiloTotal(wb, fontTotal, HorizontalAlignment.Right, fmtEntero);
@@ -1242,10 +1266,7 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             TotalPorcentaje = CrearEstiloTotal(wb, fontTotal, HorizontalAlignment.Right, fmtPctVar);
         }
 
-        private XSSFColor CrearColor(byte[] rgb)
-        {
-            return new XSSFColor(rgb, _indexedColors);
-        }
+        private XSSFColor CrearColor(byte[] rgb) => new(rgb, _indexedColors);
 
         private XSSFFont CrearFuente(XSSFWorkbook wb, short size, bool bold, byte[] rgb)
         {
@@ -1280,7 +1301,7 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             s.Alignment = align;
             s.VerticalAlignment = VerticalAlignment.Center;
             if (format.HasValue) s.DataFormat = format.Value;
-            AplicarBordes(s, ColorBorde);
+            AplicarBordes(s, _branding.ColorBorde);
             return s;
         }
 
@@ -1288,19 +1309,19 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
         {
             var s = (XSSFCellStyle)wb.CreateCellStyle();
             s.SetFont(font);
-            s.SetFillForegroundColor(CrearColor(ColorGuindoSuave));
+            s.SetFillForegroundColor(CrearColor(_branding.ColorPrimarioSuave));
             s.FillPattern = FillPattern.SolidForeground;
             s.Alignment = align;
             s.VerticalAlignment = VerticalAlignment.Center;
             if (format.HasValue) s.DataFormat = format.Value;
             s.BorderTop = BorderStyle.Medium;
-            s.SetTopBorderColor(CrearColor(ColorGuindo));
+            s.SetTopBorderColor(CrearColor(_branding.ColorPrimario));
             s.BorderBottom = BorderStyle.Double;
-            s.SetBottomBorderColor(CrearColor(ColorGuindo));
+            s.SetBottomBorderColor(CrearColor(_branding.ColorPrimario));
             s.BorderLeft = BorderStyle.Thin;
-            s.SetLeftBorderColor(CrearColor(ColorBorde));
+            s.SetLeftBorderColor(CrearColor(_branding.ColorBorde));
             s.BorderRight = BorderStyle.Thin;
-            s.SetRightBorderColor(CrearColor(ColorBorde));
+            s.SetRightBorderColor(CrearColor(_branding.ColorBorde));
             return s;
         }
 
