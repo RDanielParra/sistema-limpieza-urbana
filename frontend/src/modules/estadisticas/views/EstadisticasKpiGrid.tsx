@@ -126,7 +126,9 @@ export function EstadisticasKpiGrid() {
                 {metrica.description}
               </span>
               {isSelected && (
-                <span className="h-1.5 w-1.5 rounded-full bg-guindo-900 dark:bg-dorado-400 shrink-0" />
+                <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-guindo-900 dark:bg-dorado-400 text-blanco dark:text-gris-950 shrink-0">
+                  En gráfica
+                </span>
               )}
             </div>
           </button>

@@ -1,4 +1,4 @@
-import { BarChart2, CalendarDays, TrendingUp } from 'lucide-react'
+import { BarChart2, CalendarDays, ImageDown, Loader2, TrendingUp } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import {
   Area,
@@ -27,6 +27,14 @@ import {
   type MetricaEstadistica,
   type SerieTemporalModo,
 } from '../models/estadisticas.model'
+import {
+  downloadCanvasAsPng,
+  renderSeriesBarCanvas,
+} from '../utils/chartImageExport'
+import {
+  buildSeriesCaption,
+  describePeriodoHumano,
+} from '../utils/estadisticasResumenTexto'
 import { getChartThemeColors } from './chartTheme'
 
 interface SeriesChartPoint {
@@ -50,13 +58,13 @@ function SeriesTooltip({ active, payload, metricaActiva }: CustomTooltipProps) {
   const point = payload[0].payload
 
   const rows: { key: MetricaEstadistica; label: string; value: string }[] = [
-    { key: 'kg', label: 'Peso', value: `${formatNumberEs(point.kg, 1)} kg` },
+    { key: 'kg', label: 'Basura', value: `${formatNumberEs(point.kg, 1)} kg` },
     { key: 'm3', label: 'Volumen', value: `${formatNumberEs(point.m3, 1)} m³` },
     { key: 'ml', label: 'Barrido', value: `${formatNumberEs(point.ml, 0)} ml` },
-    { key: 'm2', label: 'Superficie', value: `${formatNumberEs(point.m2, 0)} m²` },
+    { key: 'm2', label: 'Área', value: `${formatNumberEs(point.m2, 0)} m²` },
     {
       key: 'totalRegistros',
-      label: 'Actividades realizadas',
+      label: 'Trabajos',
       value: `${formatNumberEs(point.totalRegistros, 0)}`,
     },
   ]
@@ -91,7 +99,9 @@ function SeriesTooltip({ active, payload, metricaActiva }: CustomTooltipProps) {
 export function EstadisticasSeriesChart() {
   const { isDark } = useThemeController()
   const { state, setModoSerie } = useEstadisticasController()
-  const [chartStyle, setChartStyle] = useState<'area' | 'bar'>('area')
+  // Mostrar gráfica de barras por defecto; área queda como opción secundaria
+  const [chartStyle, setChartStyle] = useState<'bar' | 'area'>('bar')
+  const [isExportingPng, setIsExportingPng] = useState(false)
 
   const colors = getChartThemeColors(isDark)
   const metricaConfig = getMetricaConfig(state.metricaActiva)
@@ -173,6 +183,48 @@ export function EstadisticasSeriesChart() {
       count: chartData.length,
     }
   }, [chartData, state.metricaActiva])
+
+  const periodoLabel = describePeriodoHumano(state.filtros)
+  const unitWord =
+    activeModo === 'mes'
+      ? 'meses'
+      : activeModo === 'semana'
+        ? 'semanas'
+        : 'jornadas'
+
+  const seriesCaption = useMemo(
+    () =>
+      buildSeriesCaption(
+        state.metricaActiva,
+        periodoLabel,
+        chartData.map((p) => ({ label: p.label, value: p[state.metricaActiva] })),
+        unitWord,
+      ),
+    [state.metricaActiva, periodoLabel, chartData, unitWord],
+  )
+
+  const handleDownloadPng = async () => {
+    if (chartData.length === 0) return
+    setIsExportingPng(true)
+    try {
+      const canvas = await renderSeriesBarCanvas(
+        chartData.map((p) => ({ label: p.label, value: p[state.metricaActiva] })),
+        {
+          title: `Evolución por ${activeModo === 'mes' ? 'mes' : activeModo === 'semana' ? 'semana' : 'día'} · ${metricaConfig.label}`,
+          subtitle: `Periodo: ${periodoLabel}`,
+          description: seriesCaption,
+        },
+        metricaConfig.unit,
+        chartStyle,
+      )
+      await downloadCanvasAsPng(
+        canvas,
+        `grafica_evolucion_${state.metricaActiva}.png`,
+      )
+    } finally {
+      setIsExportingPng(false)
+    }
+  }
 
   return (
     <section className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm p-4 sm:p-5 space-y-4 transition-colors duration-200">
@@ -288,18 +340,6 @@ export function EstadisticasSeriesChart() {
           >
             <button
               type="button"
-              onClick={() => setChartStyle('area')}
-              aria-label="Gráfica de área"
-              className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                chartStyle === 'area'
-                  ? 'bg-blanco dark:bg-dark-surface text-guindo-900 dark:text-dorado-300 shadow-xs border border-gris-300/80 dark:border-transparent'
-                  : 'text-gris-600 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text'
-              }`}
-            >
-              Área
-            </button>
-            <button
-              type="button"
               onClick={() => setChartStyle('bar')}
               aria-label="Gráfica de barras"
               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
@@ -311,7 +351,34 @@ export function EstadisticasSeriesChart() {
               <BarChart2 className="h-3.5 w-3.5" />
               <span>Barras</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setChartStyle('area')}
+              aria-label="Gráfica de área"
+              className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                chartStyle === 'area'
+                  ? 'bg-blanco dark:bg-dark-surface text-guindo-900 dark:text-dorado-300 shadow-xs border border-gris-300/80 dark:border-transparent'
+                  : 'text-gris-600 dark:text-dark-muted hover:text-gris-900 dark:hover:text-dark-text'
+              }`}
+            >
+              Área
+            </button>
           </div>
+
+          <button
+            type="button"
+            disabled={isExportingPng || chartData.length === 0}
+            onClick={() => void handleDownloadPng()}
+            title="Descargar gráfica como imagen PNG con explicación lista para compartir"
+            className="no-print inline-flex items-center gap-1.5 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated hover:border-dorado-500 text-gris-700 dark:text-dark-text hover:text-guindo-900 dark:hover:text-dorado-300 px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+          >
+            {isExportingPng ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <ImageDown className="h-3.5 w-3.5" />
+            )}
+            <span className="hidden sm:inline">Imagen</span>
+          </button>
         </div>
       </div>
 
@@ -434,7 +501,11 @@ export function EstadisticasSeriesChart() {
       )}
 
       {summaryStats && (
-        <div className="pt-3 border-t border-gris-300/80 dark:border-dark-border flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 sm:gap-3 text-xs">
+        <div className="pt-3 border-t border-gris-300/80 dark:border-dark-border space-y-2 text-xs">
+          <p className="text-[11px] text-gris-600 dark:text-dark-muted leading-relaxed">
+            {seriesCaption}
+          </p>
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 sm:gap-3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span className="text-gris-500 dark:text-dark-muted">
               Punto máximo:{' '}
@@ -471,6 +542,7 @@ export function EstadisticasSeriesChart() {
                   ? 'jornada registrada'
                   : 'jornadas registradas'}
           </span>
+          </div>
         </div>
       )}
     </section>
