@@ -111,7 +111,7 @@ public sealed class ReportesController : ControllerBase
     }
 
     [HttpGet("cargas")]
-    [Authorize(Roles = "Capturador,Coordinador,Desarrollador")]
+    [Authorize(Roles = "Capturador,Coordinador,Jefatura,Desarrollador")]
     public async Task<ActionResult<IEnumerable<CargaMensualDto>>> ListarCargas()
     {
         if (User.IsInRole("Capturador"))
