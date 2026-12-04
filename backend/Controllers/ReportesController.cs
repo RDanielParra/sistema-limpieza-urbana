@@ -13,6 +13,7 @@ public sealed class ReportesController : ControllerBase
 {
     private const long MaxArchivoBytes = 10 * 1024 * 1024; // 10 MB
     private const int MaxLongitudActividad = 100;
+    private const int VentanaCargasRecientesDias = 30;
 
     private readonly IExcelPreviewService _excelPreviewService;
     private readonly IReportesPersistenceService _persistenceService;
@@ -74,8 +75,8 @@ public sealed class ReportesController : ControllerBase
     [EnableRateLimiting("reportes")]
     public async Task<ActionResult<ConfirmarReporteResponse>> Confirmar([FromBody] ConfirmarReporteRequest request)
     {
-        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!int.TryParse(userIdClaim, out var usuarioId))
+        var usuarioId = ObtenerUsuarioActualId();
+        if (!usuarioId.HasValue)
         {
             return Unauthorized(new { mensaje = "Token inválido: no se encontró el identificador de usuario." });
         }
@@ -91,20 +92,49 @@ public sealed class ReportesController : ControllerBase
             }
         }
 
-        var resultado = await _persistenceService.ConfirmarAsync(request, usuarioId);
-        return Ok(resultado);
+        try
+        {
+            var resultado = await _persistenceService.ConfirmarAsync(request, usuarioId.Value);
+            return Ok(resultado);
+        }
+        catch (CargaMensualDuplicadaException ex)
+        {
+            return Conflict(new
+            {
+                mensaje = ex.Message,
+                requiereReemplazo = true,
+                mes = ex.Mes,
+                anio = ex.Anio,
+                archivoExistente = ex.ArchivoExistente
+            });
+        }
     }
 
     [HttpGet("cargas")]
     [Authorize(Roles = "Capturador,Coordinador,Desarrollador")]
     public async Task<ActionResult<IEnumerable<CargaMensualDto>>> ListarCargas()
     {
+        if (User.IsInRole("Capturador"))
+        {
+            var usuarioId = ObtenerUsuarioActualId();
+            if (!usuarioId.HasValue)
+            {
+                return Unauthorized(new { mensaje = "Token inválido." });
+            }
+
+            // Capturador solo ve sus propias cargas recientes (últimos 30 días)
+            var cargasPropias = await _persistenceService.ListarCargasAsync(
+                soloUsuarioId: usuarioId.Value,
+                ultimosDias: VentanaCargasRecientesDias);
+            return Ok(cargasPropias);
+        }
+
         var cargas = await _persistenceService.ListarCargasAsync();
         return Ok(cargas);
     }
 
     [HttpDelete("cargas/{id:int}")]
-    [Authorize(Roles = "Capturador,Desarrollador")]
+    [Authorize(Roles = "Desarrollador")]
     [EnableRateLimiting("reportes")]
     public async Task<ActionResult<EliminarCargaResponse>> EliminarCarga(int id)
     {
@@ -113,13 +143,161 @@ public sealed class ReportesController : ControllerBase
             return BadRequest(new { mensaje = "El identificador de la carga debe ser mayor a cero." });
         }
 
-        var resultado = await _persistenceService.EliminarCargaAsync(id);
+        var usuarioId = ObtenerUsuarioActualId();
+        if (!usuarioId.HasValue)
+        {
+            return Unauthorized(new { mensaje = "Token inválido." });
+        }
+
+        var resultado = await _persistenceService.EliminarCargaAsync(id, usuarioId.Value);
         if (resultado is null)
         {
             return NotFound(new { mensaje = $"No se encontró la carga mensual #{id}." });
         }
 
         return Ok(resultado);
+    }
+
+    [HttpPost("cargas/{id:int}/solicitar-eliminacion")]
+    [Authorize(Roles = "Capturador")]
+    [EnableRateLimiting("reportes")]
+    public async Task<ActionResult<SolicitudEliminacionCargaDto>> SolicitarEliminacion(
+        int id,
+        [FromBody] CrearSolicitudEliminacionRequest request)
+    {
+        if (id <= 0)
+        {
+            return BadRequest(new { mensaje = "El identificador de la carga debe ser mayor a cero." });
+        }
+
+        var usuarioId = ObtenerUsuarioActualId();
+        if (!usuarioId.HasValue)
+        {
+            return Unauthorized(new { mensaje = "Token inválido." });
+        }
+
+        try
+        {
+            var solicitud = await _persistenceService.SolicitarEliminacionAsync(
+                id,
+                usuarioId.Value,
+                request.Motivo,
+                VentanaCargasRecientesDias);
+            return Ok(solicitud);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { mensaje = ex.Message });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { mensaje = ex.Message });
+        }
+        catch (SolicitudEliminacionConflictException ex)
+        {
+            return Conflict(new { mensaje = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { mensaje = ex.Message });
+        }
+    }
+
+    [HttpGet("solicitudes-eliminacion")]
+    [Authorize(Roles = "Capturador,Desarrollador")]
+    public async Task<ActionResult<IEnumerable<SolicitudEliminacionCargaDto>>> ListarSolicitudesEliminacion(
+        [FromQuery] bool soloPendientes = false)
+    {
+        if (User.IsInRole("Capturador"))
+        {
+            var usuarioId = ObtenerUsuarioActualId();
+            if (!usuarioId.HasValue)
+            {
+                return Unauthorized(new { mensaje = "Token inválido." });
+            }
+
+            var propias = await _persistenceService.ListarSolicitudesEliminacionAsync(
+                soloUsuarioId: usuarioId.Value,
+                soloPendientes: soloPendientes);
+            return Ok(propias);
+        }
+
+        var todas = await _persistenceService.ListarSolicitudesEliminacionAsync(
+            soloPendientes: soloPendientes);
+        return Ok(todas);
+    }
+
+    [HttpPost("solicitudes-eliminacion/{solicitudId:int}/aprobar")]
+    [Authorize(Roles = "Desarrollador")]
+    [EnableRateLimiting("reportes")]
+    public async Task<ActionResult<EliminarCargaResponse>> AprobarSolicitud(int solicitudId)
+    {
+        if (solicitudId <= 0)
+        {
+            return BadRequest(new { mensaje = "El identificador de la solicitud debe ser mayor a cero." });
+        }
+
+        var usuarioId = ObtenerUsuarioActualId();
+        if (!usuarioId.HasValue)
+        {
+            return Unauthorized(new { mensaje = "Token inválido." });
+        }
+
+        try
+        {
+            var resultado = await _persistenceService.AprobarSolicitudEliminacionAsync(solicitudId, usuarioId.Value);
+            if (resultado is null)
+            {
+                return NotFound(new { mensaje = $"No se encontró la solicitud #{solicitudId}." });
+            }
+            return Ok(resultado);
+        }
+        catch (SolicitudEliminacionConflictException ex)
+        {
+            return Conflict(new { mensaje = ex.Message });
+        }
+    }
+
+    [HttpPost("solicitudes-eliminacion/{solicitudId:int}/rechazar")]
+    [Authorize(Roles = "Desarrollador")]
+    [EnableRateLimiting("reportes")]
+    public async Task<ActionResult<SolicitudEliminacionCargaDto>> RechazarSolicitud(
+        int solicitudId,
+        [FromBody] ResolverSolicitudEliminacionRequest? request)
+    {
+        if (solicitudId <= 0)
+        {
+            return BadRequest(new { mensaje = "El identificador de la solicitud debe ser mayor a cero." });
+        }
+
+        var usuarioId = ObtenerUsuarioActualId();
+        if (!usuarioId.HasValue)
+        {
+            return Unauthorized(new { mensaje = "Token inválido." });
+        }
+
+        try
+        {
+            var resultado = await _persistenceService.RechazarSolicitudEliminacionAsync(
+                solicitudId,
+                usuarioId.Value,
+                request?.Comentario);
+            if (resultado is null)
+            {
+                return NotFound(new { mensaje = $"No se encontró la solicitud #{solicitudId}." });
+            }
+            return Ok(resultado);
+        }
+        catch (SolicitudEliminacionConflictException ex)
+        {
+            return Conflict(new { mensaje = ex.Message });
+        }
+    }
+
+    private int? ObtenerUsuarioActualId()
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return int.TryParse(userIdClaim, out var usuarioId) ? usuarioId : null;
     }
 
     private static bool TieneFirmaExcelValida(Stream stream, string extension)

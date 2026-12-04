@@ -37,7 +37,8 @@ public sealed class JwtService : IJwtService
             new Claim(ClaimTypes.NameIdentifier, usuario.Id.ToString()),
             new Claim("username", usuario.NombreUsuario),
             new Claim(ClaimTypes.Name, usuario.NombreCompleto),
-            new Claim(ClaimTypes.Role, usuario.Rol)
+            new Claim(ClaimTypes.Role, usuario.Rol),
+            new Claim("token_version", usuario.TokenVersion.ToString())
         };
 
         var token = new JwtSecurityToken(
