@@ -27,8 +27,12 @@ export function useUsuariosController() {
     }, 4500)
   }, [])
 
-  useEffect(() => {
+  const fetchAbortRef = useRef<AbortController | null>(null)
+
+  const reloadUsuarios = useCallback(() => {
+    fetchAbortRef.current?.abort()
     const controller = new AbortController()
+    fetchAbortRef.current = controller
 
     dispatch({ type: 'FETCH_START' })
     usuariosService
@@ -52,14 +56,18 @@ export function useUsuariosController() {
               : 'No se pudo cargar la lista de usuarios.',
         })
       })
+  }, [])
+
+  useEffect(() => {
+    reloadUsuarios()
 
     return () => {
-      controller.abort()
+      fetchAbortRef.current?.abort()
       if (feedbackTimerRef.current !== null) {
         window.clearTimeout(feedbackTimerRef.current)
       }
     }
-  }, [])
+  }, [reloadUsuarios])
 
   const handleUserCreated = useCallback(
     (usuario: Usuario) => {
@@ -179,5 +187,6 @@ export function useUsuariosController() {
     setRoleFilter,
     setStatusFilter,
     clearFeedback,
+    reloadUsuarios,
   }
 }

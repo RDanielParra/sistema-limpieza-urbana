@@ -104,22 +104,22 @@ export function UserFormModal({
       }
     }
 
-    if (!isEditMode && password.length < 6) {
+    if (!isEditMode && password.length < 8) {
       passwordInputRef.current?.focus()
       return {
         status: 'error',
-        error: 'La contraseña debe tener al menos 6 caracteres.',
+        error: 'La contraseña debe tener al menos 8 caracteres.',
         fieldError: 'password',
         values: preserved,
       }
     }
 
-    if (isEditMode && password.length > 0 && password.length < 6) {
+    if (isEditMode && password.length > 0 && password.length < 8) {
       passwordInputRef.current?.focus()
       return {
         status: 'error',
         error:
-          'Si deseas cambiar la contraseña, debe tener al menos 6 caracteres.',
+          'Si deseas cambiar la contraseña, debe tener al menos 8 caracteres.',
         fieldError: 'password',
         values: preserved,
       }

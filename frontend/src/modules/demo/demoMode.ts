@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { BRAND_CONFIG } from '../core/config/brand.config'
 import {
   USER_ROLES,
   type AuthSession,
@@ -12,8 +13,6 @@ const DEMO_MODE_FLAG_KEY = 'slu_demo_mode_v1'
 export const DEMO_SESSION_STORAGE_KEY = 'slu_demo_session_v1'
 export const DEMO_TOKEN_PREFIX = 'demo-session-token-'
 
-const PROD_DOCUMENT_TITLE =
-  'Limpieza de Calles y Descacharrización | Gobierno de Nuevo Laredo'
 const DEMO_DOCUMENT_TITLE =
   'Sistema de Limpieza Urbana | Demostración Interactiva'
 
@@ -94,7 +93,7 @@ let cachedDemoActive = readRuntimeDemoFlag()
 
 export function syncDemoDocumentTitle(active: boolean = cachedDemoActive): void {
   if (typeof document === 'undefined') return
-  document.title = active ? DEMO_DOCUMENT_TITLE : PROD_DOCUMENT_TITLE
+  document.title = active ? DEMO_DOCUMENT_TITLE : BRAND_CONFIG.documentTitle
 
   const iconLink = document.querySelector<HTMLLinkElement>("link[rel~='icon']")
   if (!iconLink) return

@@ -9,9 +9,9 @@ import {
   Sparkles,
   User,
 } from 'lucide-react'
+import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import logoHorizontal from '../../../assets/logonld.png'
-import logoVertical from '../../../assets/logonldvertical.png'
+import { BRAND_CONFIG } from '../../core/config/brand.config'
 import { ThemeToggleButton } from '../../core/views/components/ThemeToggleButton'
 import {
   DEMO_BRAND,
@@ -22,6 +22,7 @@ import { DemoBrandMark } from '../../demo/views/DemoBrandMark'
 import { useAuthController } from '../hooks/useAuthController'
 import { useLoginController } from '../hooks/useLoginController'
 import { USER_ROLES, type UserRole } from '../models/auth.model'
+import { authService } from '../services/auth.service'
 
 export function LoginView() {
   const {
@@ -38,6 +39,12 @@ export function LoginView() {
   const { enterDemoMode } = useAuthController()
   const isDemoMode = useDemoMode()
   const navigate = useNavigate()
+
+  useEffect(() => {
+    if (!isDemoMode) {
+      authService.pingHealth()
+    }
+  }, [isDemoMode])
 
   const handleQuickDemoAccess = (role: UserRole) => {
     enterDemoMode(role)
@@ -58,7 +65,7 @@ export function LoginView() {
             <span>
               {isDemoMode
                 ? DEMO_BRAND.subtitle
-                : 'Secretaría de Servicios Públicos Primarios'}
+                : BRAND_CONFIG.secretariat}
             </span>
           </div>
 
@@ -68,13 +75,13 @@ export function LoginView() {
             ) : (
               <>
                 <img
-                  src={logoVertical}
-                  alt="Gobierno de Nuevo Laredo 2024 - 2027"
+                  src={BRAND_CONFIG.logoVertical}
+                  alt={BRAND_CONFIG.logoAlt}
                   className="block dark:hidden h-48 w-auto object-contain select-none"
                 />
                 <img
-                  src={logoHorizontal}
-                  alt="Gobierno de Nuevo Laredo 2024 - 2027"
+                  src={BRAND_CONFIG.logoHorizontal}
+                  alt={BRAND_CONFIG.logoAlt}
                   className="hidden dark:block h-28 w-auto object-contain select-none brightness-0 invert opacity-95"
                 />
               </>
@@ -86,7 +93,7 @@ export function LoginView() {
               <h1 className="text-3xl xl:text-4xl font-bold tracking-tight text-guindo-900 dark:text-dark-text leading-tight">
                 {isDemoMode
                   ? DEMO_BRAND.department
-                  : 'Limpieza de Calles y Descacharrización'}
+                  : BRAND_CONFIG.department}
               </h1>
               <p className="text-sm xl:text-base text-gris-700 dark:text-dark-muted leading-relaxed">
                 {isDemoMode
@@ -100,15 +107,15 @@ export function LoginView() {
             <span>
               {isDemoMode
                 ? DEMO_BRAND.municipality
-                : 'Gobierno Municipal de Nuevo Laredo'}
+                : BRAND_CONFIG.municipality}
             </span>
             <span className="font-semibold text-dorado-700 dark:text-dorado-300">
-              {isDemoMode ? DEMO_BRAND.period : '2024 – 2027'}
+              {isDemoMode ? DEMO_BRAND.period : BRAND_CONFIG.administrationPeriod}
             </span>
           </footer>
         </aside>
 
-        <main className="relative flex-1 bg-gradient-to-br from-guindo-900 via-guindo-900 to-guindo-950 dark:from-[#5d1530] dark:via-[#450e23] dark:to-[#270713] lg:border-l-2 border-dorado-500 dark:border-dorado-400/40 flex flex-col items-center justify-center p-4 sm:p-10 lg:p-16 overflow-hidden transition-colors duration-200">
+        <main className="relative flex-1 login-hero-bg lg:border-l-2 border-dorado-500 dark:border-dorado-400/40 flex flex-col items-center justify-center p-4 sm:p-10 lg:p-16 overflow-hidden transition-colors duration-200">
           <div className="hidden lg:block absolute top-5 right-5 z-20">
             <ThemeToggleButton variant="on-dark" />
           </div>
@@ -127,7 +134,7 @@ export function LoginView() {
               <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-dorado-300 truncate">
                 {isDemoMode
                   ? DEMO_BRAND.mobileTag
-                  : 'Nuevo Laredo · 2024 – 2027'}
+                  : BRAND_CONFIG.mobileTag}
               </span>
               <ThemeToggleButton variant="on-dark" />
             </div>
@@ -139,15 +146,15 @@ export function LoginView() {
                 ) : (
                   <>
                     <img
-                      src={logoHorizontal}
-                      alt="Gobierno de Nuevo Laredo 2024 - 2027"
+                      src={BRAND_CONFIG.logoHorizontal}
+                      alt={BRAND_CONFIG.logoAlt}
                       className="h-10 sm:h-12 w-auto object-contain select-none dark:brightness-0 dark:invert dark:opacity-95"
                     />
                     <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-dorado-700 dark:text-dorado-300">
-                      Secretaría de Servicios Públicos Primarios
+                      {BRAND_CONFIG.secretariat}
                     </p>
                     <p className="text-xs font-semibold text-guindo-900 dark:text-dark-text">
-                      Limpieza de Calles y Descacharrización
+                      {BRAND_CONFIG.department}
                     </p>
                   </>
                 )}

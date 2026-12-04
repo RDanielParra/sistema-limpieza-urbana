@@ -2,14 +2,15 @@ import {
   BarChart3,
   Database,
   FileSpreadsheet,
+  KeyRound,
   LogOut,
   Users,
 } from 'lucide-react'
-import { useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import logoHorizontal from '../../../../assets/logonld.png'
 import { useAuthController } from '../../../auth/hooks/useAuthController'
 import { MODULE_KEYS, type ModuleKey } from '../../../auth/models/auth.model'
+import { ChangePasswordModal } from '../../../auth/views/ChangePasswordModal'
 import { DEMO_BRAND, useDemoMode } from '../../../demo/demoMode'
 import {
   getDemoStoreVersion,
@@ -18,6 +19,7 @@ import {
 import { DemoBrandMark } from '../../../demo/views/DemoBrandMark'
 import { DemoControlBar } from '../../../demo/views/DemoControlBar'
 import { useReportesController } from '../../../reportes/hooks/useReportesController'
+import { BRAND_CONFIG } from '../../config/brand.config'
 import { useSlidingIndicator } from '../../hooks/useSlidingIndicator'
 import { BackgroundUploadBanner } from '../components/BackgroundUploadBanner'
 import { ThemeToggleButton } from '../components/ThemeToggleButton'
@@ -61,6 +63,7 @@ export function AppLayout() {
   )
   const navigate = useNavigate()
   const location = useLocation()
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false)
 
   const activeModuleKey =
     allowedModules.find(
@@ -103,8 +106,8 @@ export function AppLayout() {
                 <DemoBrandMark variant="horizontal" compact />
               ) : (
                 <img
-                  src={logoHorizontal}
-                  alt="Gobierno de Nuevo Laredo 2024 - 2027"
+                  src={BRAND_CONFIG.logoHorizontal}
+                  alt={BRAND_CONFIG.logoAlt}
                   className="h-7.5 sm:h-11 w-auto object-contain shrink-0 select-none dark:brightness-0 dark:invert dark:opacity-95"
                 />
               )}
@@ -117,12 +120,12 @@ export function AppLayout() {
                 <span className="block text-sm font-bold text-gris-900 dark:text-dark-text truncate">
                   {isDemoMode
                     ? DEMO_BRAND.department
-                    : 'Limpieza de Calles y Descacharrización'}
+                    : BRAND_CONFIG.department}
                 </span>
                 <span className="block text-[11px] font-medium text-dorado-700 dark:text-dorado-300">
                   {isDemoMode
                     ? DEMO_BRAND.subtitle
-                    : 'Secretaría de Servicios Públicos Primarios'}
+                    : BRAND_CONFIG.secretariat}
                 </span>
               </div>
             </div>
@@ -182,6 +185,16 @@ export function AppLayout() {
               )}
 
               <ThemeToggleButton />
+
+              <button
+                type="button"
+                onClick={() => setIsPasswordModalOpen(true)}
+                title="Cambiar mi contraseña"
+                aria-label="Cambiar mi contraseña"
+                className="inline-flex items-center justify-center h-9 w-9 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated hover:border-dorado-500 text-gris-700 dark:text-dark-text hover:text-guindo-900 dark:hover:text-dorado-300 transition-colors cursor-pointer"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+              </button>
 
               <button
                 type="button"
@@ -295,6 +308,10 @@ export function AppLayout() {
             })}
           </div>
         </nav>
+      )}
+
+      {isPasswordModalOpen && (
+        <ChangePasswordModal onClose={() => setIsPasswordModalOpen(false)} />
       )}
     </div>
   )
