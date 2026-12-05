@@ -108,6 +108,7 @@ export function EstadisticasProvider({ children }: EstadisticasProviderProps) {
         dispatch({
           type: 'FETCH_DASHBOARD_SUCCESS',
           payload: {
+            filtros,
             estadisticas,
             registros,
             disponibilidad,

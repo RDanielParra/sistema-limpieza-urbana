@@ -443,6 +443,12 @@ public sealed class ReportesPersistenceService : IReportesPersistenceService
         conn.Open();
         using var tx = conn.BeginTransaction();
 
+        return await EliminarCargaAsync(cargaId, actorUsuarioId, conn, tx);
+    }
+
+    private async Task<EliminarCargaResponse?> EliminarCargaAsync(int cargaId, int actorUsuarioId,
+        System.Data.IDbConnection conn, System.Data.IDbTransaction tx, int? solicitudId = null)
+    {
         try
         {
             const string fetchSql = """
@@ -473,6 +479,17 @@ public sealed class ReportesPersistenceService : IReportesPersistenceService
                 "SELECT pg_advisory_xact_lock(@LockKey);",
                 new { LockKey = (existente.Anio * 100) + existente.Mes },
                 tx);
+
+            // Keep the same lock order as replacement and direct deletion: period first.
+            if (solicitudId.HasValue)
+            {
+                var estado = await conn.QuerySingleOrDefaultAsync<string>(
+                    "SELECT estado FROM solicitudes_eliminacion_carga WHERE id = @SolicitudId AND carga_id = @CargaId FOR UPDATE;",
+                    new { SolicitudId = solicitudId.Value, CargaId = cargaId }, tx);
+                if (estado is null) return null;
+                if (estado != "Pendiente")
+                    throw new SolicitudEliminacionConflictException("Esta solicitud ya fue atendida anteriormente.");
+            }
 
             await conn.ExecuteAsync(
                 "DELETE FROM cargas_mensuales WHERE id = @CargaId;",
