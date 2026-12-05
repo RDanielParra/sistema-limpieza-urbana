@@ -461,7 +461,7 @@ export function CargasAdminView() {
                     <button
                       type="button"
                       disabled={hasPending}
-                      onClick={() => setPendingRequest(carga)}
+                      onClick={() => { clearFeedback(); setPendingRequest(carga) }}
                       className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-dorado-500/50 bg-dorado-100/40 dark:bg-dorado-500/15 px-3 py-2 text-xs font-semibold text-dorado-700 dark:text-dorado-300 hover:bg-dorado-100 dark:hover:bg-dorado-500/25 transition-colors disabled:opacity-60 cursor-pointer"
                     >
                       {hasPending ? (
@@ -603,7 +603,7 @@ export function CargasAdminView() {
                           <button
                             type="button"
                             disabled={hasPending}
-                            onClick={() => setPendingRequest(carga)}
+                            onClick={() => { clearFeedback(); setPendingRequest(carga) }}
                             className="inline-flex items-center gap-1.5 rounded-lg border border-dorado-500/50 bg-dorado-100/40 dark:bg-dorado-500/15 px-3 py-1.5 text-xs font-semibold text-dorado-700 dark:text-dorado-300 hover:bg-dorado-100 dark:hover:bg-dorado-500/25 transition-colors disabled:opacity-60 cursor-pointer"
                           >
                             {hasPending ? (
@@ -641,6 +641,7 @@ export function CargasAdminView() {
       {pendingRequest && isCapturador && (
         <SolicitarEliminacionModal
           carga={pendingRequest}
+          error={state.error}
           isSubmitting={state.submittingSolicitudCargaId === pendingRequest.id}
           onConfirm={handleConfirmRequest}
           onClose={() => setPendingRequest(null)}

@@ -137,7 +137,6 @@ public sealed class ReportesPersistenceService : IReportesPersistenceService
 
             if (cargaExistente is not null && !request.ReemplazarExistente)
             {
-                tx.Rollback();
                 throw new CargaMensualDuplicadaException(mesFinal, anioFinal, cargaExistente);
             }
 
@@ -444,6 +443,12 @@ public sealed class ReportesPersistenceService : IReportesPersistenceService
         conn.Open();
         using var tx = conn.BeginTransaction();
 
+        return await EliminarCargaAsync(cargaId, actorUsuarioId, conn, tx);
+    }
+
+    private async Task<EliminarCargaResponse?> EliminarCargaAsync(int cargaId, int actorUsuarioId,
+        System.Data.IDbConnection conn, System.Data.IDbTransaction tx, int? solicitudId = null)
+    {
         try
         {
             const string fetchSql = """
@@ -474,6 +479,17 @@ public sealed class ReportesPersistenceService : IReportesPersistenceService
                 "SELECT pg_advisory_xact_lock(@LockKey);",
                 new { LockKey = (existente.Anio * 100) + existente.Mes },
                 tx);
+
+            // Keep the same lock order as replacement and direct deletion: period first.
+            if (solicitudId.HasValue)
+            {
+                var estado = await conn.QuerySingleOrDefaultAsync<string>(
+                    "SELECT estado FROM solicitudes_eliminacion_carga WHERE id = @SolicitudId AND carga_id = @CargaId FOR UPDATE;",
+                    new { SolicitudId = solicitudId.Value, CargaId = cargaId }, tx);
+                if (estado is null) return null;
+                if (estado != "Pendiente")
+                    throw new SolicitudEliminacionConflictException("Esta solicitud ya fue atendida anteriormente.");
+            }
 
             await conn.ExecuteAsync(
                 "DELETE FROM cargas_mensuales WHERE id = @CargaId;",
@@ -608,23 +624,19 @@ public sealed class ReportesPersistenceService : IReportesPersistenceService
     public async Task<EliminarCargaResponse?> AprobarSolicitudEliminacionAsync(int solicitudId, int desarrolladorId)
     {
         using var conn = _db.CreateConnection();
-        var solicitud = await conn.QueryFirstOrDefaultAsync<(int CargaId, string Estado)?>(
-            "SELECT carga_id, estado FROM solicitudes_eliminacion_carga WHERE id = @Id LIMIT 1;",
-            new { Id = solicitudId });
+        conn.Open();
+        using var tx = conn.BeginTransaction();
+        var cargaId = await conn.ExecuteScalarAsync<int?>(
+            "SELECT carga_id FROM solicitudes_eliminacion_carga WHERE id = @Id;",
+            new { Id = solicitudId }, tx);
+        if (!cargaId.HasValue) return null;
 
-        if (!solicitud.HasValue)
-            return null;
-
-        if (!string.Equals(solicitud.Value.Estado, "Pendiente", StringComparison.Ordinal))
-        {
-            throw new SolicitudEliminacionConflictException("Esta solicitud ya fue atendida anteriormente.");
-        }
-
-        _logger.LogWarning(
-            "Desarrollador #{DesarrolladorId} aprobó solicitud de eliminación #{SolicitudId} (carga #{CargaId})",
-            desarrolladorId, solicitudId, solicitud.Value.CargaId);
-
-        return await EliminarCargaAsync(solicitud.Value.CargaId, desarrolladorId);
+        var resultado = await EliminarCargaAsync(cargaId.Value, desarrolladorId, conn, tx, solicitudId);
+        if (resultado is not null)
+            _logger.LogWarning(
+                "Desarrollador #{DesarrolladorId} aprobó solicitud de eliminación #{SolicitudId} (carga #{CargaId})",
+                desarrolladorId, solicitudId, cargaId.Value);
+        return resultado;
     }
 
     public async Task<SolicitudEliminacionCargaDto?> RechazarSolicitudEliminacionAsync(

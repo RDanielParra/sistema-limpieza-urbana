@@ -36,14 +36,19 @@ export function useCargasController() {
     dispatch({ type: 'FETCH_START' })
 
     try {
-      const [cargas, solicitudes] = await Promise.all([
+      const [loads, requests] = await Promise.allSettled([
         cargasService.listarCargas(controller.signal),
-        cargasService
-          .listarSolicitudesEliminacion(controller.signal)
-          .catch(() => [] as SolicitudEliminacionCargaDto[]),
+        isDesarrollador || isCapturador
+          ? cargasService.listarSolicitudesEliminacion(controller.signal)
+          : Promise.resolve([]),
       ])
       if (controller.signal.aborted) return
-      dispatch({ type: 'FETCH_SUCCESS', payload: { cargas, solicitudes } })
+      if (loads.status === 'rejected') throw loads.reason
+      if (requests.status === 'rejected') {
+        dispatch({ type: 'FETCH_PARTIAL', payload: loads.value })
+        return
+      }
+      dispatch({ type: 'FETCH_SUCCESS', payload: { cargas: loads.value, solicitudes: requests.value } })
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === 'AbortError') return
       const message =
@@ -52,7 +57,7 @@ export function useCargasController() {
           : 'No se pudo cargar el historial de cargas mensuales.'
       dispatch({ type: 'FETCH_ERROR', payload: message })
     }
-  }, [])
+  }, [isCapturador, isDesarrollador])
 
   useEffect(() => {
     void loadCargas()

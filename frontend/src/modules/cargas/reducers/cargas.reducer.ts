@@ -37,6 +37,9 @@ export function cargasReducer(
         error: null,
       }
 
+    case 'FETCH_PARTIAL':
+      return { ...state, cargas: action.payload, isLoading: false, error: 'Se cargó el historial, pero no se pudieron actualizar las solicitudes.' }
+
     case 'FETCH_ERROR':
       return {
         ...state,

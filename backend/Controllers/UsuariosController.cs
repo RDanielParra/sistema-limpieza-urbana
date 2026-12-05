@@ -210,6 +210,7 @@ public sealed class UsuariosController : ControllerBase
             ? request.CategoriasPermitidasIds.Where(cid => cid > 0).Distinct().OrderBy(cid => cid).ToArray()
             : null;
 
+        using var authLock = await UserCacheGate.Auth.EnterAsync(id);
         const string selectSql = """
             SELECT id, nombre_completo, nombre_usuario, password_hash, rol, activo,
                    COALESCE(token_version, 1) AS token_version,
@@ -286,7 +287,7 @@ public sealed class UsuariosController : ControllerBase
             actualizado.CategoriasPermitidasIds = categoriasLimpias;
 
             _cache.Remove($"usuario_auth_{id}");
-            _analistaScope.InvalidarCache(id);
+            await _analistaScope.InvalidarCacheAsync(id);
 
             _logger.LogInformation(
                 "Usuario #{ActorId} editó cuenta #{TargetId} ('{Username}', rol {RolAnterior}->{RolNuevo}, passwordActualizada={CambioPassword})",
@@ -330,6 +331,7 @@ public sealed class UsuariosController : ControllerBase
             """;
 
         using var conn = _db.CreateConnection();
+        using var authLock = await UserCacheGate.Auth.EnterAsync(id);
         var actualizado = await conn.QueryFirstOrDefaultAsync<UsuarioDto>(sql, new
         {
             Id = id,
@@ -348,7 +350,7 @@ public sealed class UsuariosController : ControllerBase
         }
 
         _cache.Remove($"usuario_auth_{id}");
-        _analistaScope.InvalidarCache(id);
+        await _analistaScope.InvalidarCacheAsync(id);
 
         _logger.LogInformation(
             "Usuario #{ActorId} cambió estado de cuenta #{TargetId} ('{Username}') a activo={Activo}",

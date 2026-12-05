@@ -106,8 +106,9 @@ function EstadisticasDashboardContent() {
     try {
       await exportEstadisticasPdf(
         state.estadisticas,
-        state.filtros,
+        state.filtrosCargados,
         state.metricaActiva,
+        describePeriodoHumano(state.filtrosCargados, usuarioActual?.rol === USER_ROLES.ANALISTA ? usuarioActual : undefined),
       )
     } catch (err: unknown) {
       setExportError(

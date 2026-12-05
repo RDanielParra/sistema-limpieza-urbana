@@ -23,7 +23,25 @@ export function formatTrabajosCount(count: number): string {
     : `${formatted} trabajos realizados`
 }
 
-export function describePeriodoHumano(filtros: EstadisticasFiltroQuery): string {
+export function describePeriodoHumano(
+  filtros: EstadisticasFiltroQuery,
+  bounds?: { fechaInicioPermitida?: string | null; fechaFinPermitida?: string | null },
+): string {
+  if (bounds?.fechaInicioPermitida || bounds?.fechaFinPermitida) {
+    const starts = [filtros.fechaInicio, bounds.fechaInicioPermitida]
+    const ends = [filtros.fechaFin, bounds.fechaFinPermitida]
+    if (filtros.anio) {
+      const first = filtros.mes ?? 1
+      const last = filtros.mes ?? 12
+      starts.push(new Date(Date.UTC(filtros.anio, first - 1, 1)).toISOString().slice(0, 10))
+      ends.push(new Date(Date.UTC(filtros.anio, last, 0)).toISOString().slice(0, 10))
+    }
+    const fechaInicio = starts.filter((v): v is string => Boolean(v)).sort().pop()
+    const fechaFin = ends.filter((v): v is string => Boolean(v)).sort()[0]
+    if (fechaInicio && fechaFin && fechaInicio > fechaFin) return 'Sin fechas dentro del alcance permitido'
+    const range = describePeriodoHumano({ fechaInicio, fechaFin })
+    return filtros.mes && !filtros.anio ? `${formatMesNombre(filtros.mes)} · ${range}` : range
+  }
   if (filtros.fechaInicio && filtros.fechaFin) {
     return `Del ${formatFechaCompleta(filtros.fechaInicio)} al ${formatFechaCompleta(filtros.fechaFin)}`
   }
@@ -48,9 +66,9 @@ export function describePeriodoHumano(filtros: EstadisticasFiltroQuery): string 
 export function buildExecutiveSummaryText(
   estadisticas: EstadisticasResponse,
   filtros: EstadisticasFiltroQuery,
+  periodo = describePeriodoHumano(filtros),
 ): string {
   const t = estadisticas.totales
-  const periodo = describePeriodoHumano(filtros)
 
   if (t.totalRegistros === 0) {
     return `No se encontraron registros operativos para el periodo "${periodo}" con los filtros seleccionados.`

@@ -155,6 +155,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 var cache = context.HttpContext.RequestServices.GetRequiredService<IMemoryCache>();
                 var cacheKey = $"usuario_auth_{userId}";
 
+                using var authLock = await UserCacheGate.Auth.EnterAsync(userId);
                 if (!cache.TryGetValue(cacheKey, out (bool Activo, string Rol, int TokenVersion) authState))
                 {
                     var db = context.HttpContext.RequestServices.GetRequiredService<IDbConnectionFactory>();

@@ -1,5 +1,5 @@
 import { AlertTriangle, Loader2, Send, X } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   formatPeriodoCarga,
   type CargaMensualAdminDto,
@@ -7,6 +7,7 @@ import {
 
 interface SolicitarEliminacionModalProps {
   carga: CargaMensualAdminDto
+  error: string | null
   isSubmitting: boolean
   onConfirm: (motivo: string) => Promise<void>
   onClose: () => void
@@ -14,6 +15,7 @@ interface SolicitarEliminacionModalProps {
 
 export function SolicitarEliminacionModal({
   carga,
+  error,
   isSubmitting,
   onConfirm,
   onClose,
@@ -21,13 +23,17 @@ export function SolicitarEliminacionModal({
   const [motivo, setMotivo] = useState('')
   const [validationError, setValidationError] = useState<string | null>(null)
 
+  const dialogRef = useRef<HTMLDialogElement>(null)
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isSubmitting) onClose()
+    const dialog = dialogRef.current!
+    const trigger = document.activeElement
+    dialog.showModal()
+    dialog.querySelector('textarea')?.focus()
+    return () => {
+      dialog.close()
+      if (trigger instanceof HTMLElement) trigger.focus()
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isSubmitting, onClose])
+  }, [])
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -43,11 +49,12 @@ export function SolicitarEliminacionModal({
   }
 
   return (
-    <div
-      role="dialog"
+    <dialog
+      ref={dialogRef}
+      onCancel={(event) => { event.preventDefault(); if (!isSubmitting) onClose() }}
       aria-modal="true"
       aria-labelledby="solicitar-elim-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs"
+      className="fixed inset-0 m-0 h-full w-full max-h-none max-w-none z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isSubmitting) onClose()
       }}
@@ -83,6 +90,7 @@ export function SolicitarEliminacionModal({
           </button>
         </div>
 
+        {error && <p role="alert" className="px-5 pt-4 text-sm">{error}</p>}
         <form onSubmit={(e) => void handleSubmit(e)} className="p-5 space-y-4">
           <p className="text-xs text-gris-700 dark:text-dark-muted leading-relaxed">
             La carga no se eliminará de inmediato. Tu solicitud quedará pendiente
@@ -147,6 +155,6 @@ export function SolicitarEliminacionModal({
           </div>
         </form>
       </div>
-    </div>
+    </dialog>
   )
 }

@@ -73,7 +73,7 @@ export function EstadisticasFiltersBar() {
     containerRef: temporalTabsRef,
     registerItem: registerTemporalTab,
     metrics: temporalIndicator,
-  } = useSlidingIndicator<FiltroTemporalModo>(temporalMode)
+  } = useSlidingIndicator<FiltroTemporalModo>(temporalMode, String(isAdvancedOpen))
 
   const isBusy = isPending || state.isLoadingDashboard
 

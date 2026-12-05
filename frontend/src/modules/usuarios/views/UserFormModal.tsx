@@ -66,6 +66,10 @@ export function UserFormModal({
     editingUser?.fechaFinPermitida ?? '',
   )
 
+  const [catalogAttempt, setCatalogAttempt] = useState(0)
+  const [catalogFailed, setCatalogFailed] = useState(false)
+  const [allowAll, setAllowAll] = useState(false)
+
   useEffect(() => {
     const controller = new AbortController()
     estadisticasService
@@ -76,10 +80,10 @@ export function UserFormModal({
         }
       })
       .catch(() => {
-        // Si falla la carga de categorías, se permite guardar sin restricción de categorías
+        if (!controller.signal.aborted) setCatalogFailed(true)
       })
     return () => controller.abort()
-  }, [])
+  }, [catalogAttempt])
 
   const toggleCategoriaPermitida = (id: number) => {
     setSelectedCategorias((prev) =>
@@ -472,6 +476,21 @@ export function UserFormModal({
                   </div>
                 </div>
 
+                {catalogFailed && (
+                  <p role="alert">
+                    No se pudieron cargar las categorías.{' '}
+                    <button type="button" onClick={() => {
+                      setCatalogFailed(false)
+                      setCatalogAttempt((attempt) => attempt + 1)
+                    }}>Reintentar</button>
+                  </p>
+                )}
+                {categoriasCatalogo.length === 0 && selectedCategorias.length === 0 && (
+                  <label>
+                    <input type="checkbox" checked={allowAll} onChange={(event) => setAllowAll(event.target.checked)} />
+                    Permitir todas las categorías
+                  </label>
+                )}
                 {categoriasCatalogo.length > 0 && (
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
@@ -566,7 +585,7 @@ export function UserFormModal({
             </button>
             <button
               type="submit"
-              disabled={isPending}
+              disabled={isPending || (selectedRole === USER_ROLES.ANALISTA && !categoriasCatalogo.length && !selectedCategorias.length && !allowAll)}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-guindo-900 hover:bg-guindo-800 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco px-4 py-2.5 sm:py-2 text-xs font-semibold shadow-sm transition-colors disabled:opacity-60 cursor-pointer"
             >
               {isPending ? (

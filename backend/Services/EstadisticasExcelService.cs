@@ -67,7 +67,7 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
         // ============================================================
         var shResumen = (XSSFSheet)wb.CreateSheet("Resumen y Gráficas");
         shResumen.DisplayGridlines = true;
-        ConfigurarAnchos(shResumen, [26, 14, 15, 15, 15, 16, 14, 3, 14, 14, 14, 14, 14, 14, 14]);
+        ConfigurarAnchos(shResumen, [26, 14, 15, 15, 15, 16, 14, 16, 14, 14, 14, 14, 14, 14, 14]);
 
         EscribirBanner(shResumen, styles, 14,
             $"REPORTE DE ESTADÍSTICAS OPERATIVAS — {_branding.InstitutionTitle}",
@@ -164,8 +164,8 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
         rowIdx++;
 
         // Bloque Acciones en sitio (con todos los totales asociados de referencia)
-        EscribirTituloSeccion(shResumen, styles, rowIdx++, 6, "ACCIONES REALIZADAS EN SITIO (FRECUENCIA Y REFERENCIA)");
-        EscribirEncabezados(shResumen, styles, rowIdx++, ["Clave", "Acción en sitio", "Registros", "% Presencia", "Barrido (ml)", "Área (m²)", "Peso (kg)"]);
+        EscribirTituloSeccion(shResumen, styles, rowIdx++, 7, "ACCIONES REALIZADAS EN SITIO (FRECUENCIA Y REFERENCIA)");
+        EscribirEncabezados(shResumen, styles, rowIdx++, ["Clave", "Acción en sitio", "Registros", "% Presencia", "Barrido (ml)", "Área (m²)", "Peso (kg)", "Volumen (m³)"]);
 
         var actividadesOrdenadas = estadisticas.PorActividad
             .OrderByDescending(a => a.TotalRegistros)
@@ -188,6 +188,7 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             CrearCeldaNumero(r, 4, (double)act.Ml, alt ? styles.DecimalAlt : styles.Decimal);
             CrearCeldaNumero(r, 5, (double)act.M2, alt ? styles.DecimalAlt : styles.Decimal);
             CrearCeldaNumero(r, 6, (double)act.Kg, alt ? styles.DecimalAlt : styles.Decimal);
+            CrearCeldaNumero(r, 7, (double)act.M3, alt ? styles.DecimalAlt : styles.Decimal);
         }
 
         var actDataEnd = rowIdx - 1;
@@ -399,7 +400,8 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             ResolverMetrica("kg"),
             ResolverMetrica("m3"),
             ResolverMetrica("ml"),
-            ResolverMetrica("m2")
+            ResolverMetrica("m2"),
+            ResolverMetrica("totalregistros")
         };
 
         var compChartRow = 3;
@@ -607,12 +609,12 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
         var totalKg = registros.Sum(r => (double)r.Kg);
 
         var rowIdx = 3;
-        EscribirTituloSeccion(shRes, styles, rowIdx++, 6, "TOTALES DE RESULTADOS ENCONTRADOS");
+        EscribirTituloSeccion(shRes, styles, rowIdx++, 6, "TOTALES DE REGISTROS EXPORTADOS");
         EscribirEncabezados(shRes, styles, rowIdx++, ["Indicador", "Total", "Unidad"]);
 
         var kpis = new (string Nombre, double Valor, string Unidad, bool EsEntero)[]
         {
-            ("Actividades encontradas", registros.Count, "act.", true),
+            ("Actividades exportadas", registros.Count, "act.", true),
             ("Barrido lineal", totalMl, "ml", false),
             ("Superficie atendida", totalM2, "m²", false),
             ("Volumen retirado", totalM3, "m³", false),
@@ -648,7 +650,7 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             .ThenByDescending(x => x.Total)
             .ToList();
 
-        EscribirTituloSeccion(shRes, styles, rowIdx++, 6, "DESGLOSE POR CATEGORÍA (TODOS LOS VALORES)");
+        EscribirTituloSeccion(shRes, styles, rowIdx++, 6, "DESGLOSE POR CATEGORÍA (REGISTROS EXPORTADOS)");
         EscribirEncabezados(shRes, styles, rowIdx++, ["Categoría", "Actividades", "Barrido (ml)", "Área (m²)", "Volumen (m³)", "Peso (kg)", "Toneladas (t)"]);
 
         var catStart = rowIdx;
@@ -699,7 +701,7 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             .Take(15)
             .ToList();
 
-        EscribirTituloSeccion(shRes, styles, rowIdx++, 6, "DISTRIBUCIÓN POR CUADRILLA");
+        EscribirTituloSeccion(shRes, styles, rowIdx++, 6, "DISTRIBUCIÓN POR CUADRILLA (REGISTROS EXPORTADOS)");
         EscribirEncabezados(shRes, styles, rowIdx++, ["Cuadrilla", "Actividades", "Barrido (ml)", "Área (m²)", "Volumen (m³)", "Peso (kg)"]);
 
         var cuadStart = rowIdx;
@@ -721,7 +723,7 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
         {
             AgregarGraficaBarras(
                 shRes,
-                titulo: "Actividades Encontradas por Cuadrilla",
+                titulo: "Actividades exportadas por cuadrilla",
                 serieTitulo: "Actividades",
                 col1: 8, row1: nextBusqChartRow, col2: 15, row2: nextBusqChartRow + 16,
                 catStartRow: cuadStart, catEndRow: cuadEnd, catCol: 0,

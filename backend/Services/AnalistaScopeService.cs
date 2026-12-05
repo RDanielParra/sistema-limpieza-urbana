@@ -20,7 +20,7 @@ public sealed class AnalistaScope
 public interface IAnalistaScopeService
 {
     Task<AnalistaScope> ObtenerAlcanceAsync(int usuarioId);
-    void InvalidarCache(int usuarioId);
+    Task InvalidarCacheAsync(int usuarioId);
 }
 
 public sealed class AnalistaScopeService : IAnalistaScopeService
@@ -36,6 +36,7 @@ public sealed class AnalistaScopeService : IAnalistaScopeService
 
     public async Task<AnalistaScope> ObtenerAlcanceAsync(int usuarioId)
     {
+        using var scopeLock = await UserCacheGate.Scope.EnterAsync(usuarioId);
         var key = BuildCacheKey(usuarioId);
         if (_cache.TryGetValue(key, out AnalistaScope? cached) && cached is not null)
         {
@@ -71,8 +72,9 @@ public sealed class AnalistaScopeService : IAnalistaScopeService
         return scope;
     }
 
-    public void InvalidarCache(int usuarioId)
+    public async Task InvalidarCacheAsync(int usuarioId)
     {
+        using var scopeLock = await UserCacheGate.Scope.EnterAsync(usuarioId);
         _cache.Remove(BuildCacheKey(usuarioId));
     }
 

@@ -127,8 +127,10 @@ export function ReportesPreviewTable({
   const [searchTerm, setSearchTerm] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL')
   const [showWarnings, setShowWarnings] = useState(false)
-  const [confirmOverwrite, setConfirmOverwrite] = useState(false)
-  const [serverRequiresOverwrite, setServerRequiresOverwrite] = useState(false)
+  const freshConsent = { target: preview, confirmed: false, required: false }
+  const [consent, setConsent] = useState(freshConsent)
+  if (consent.target !== preview) setConsent(freshConsent)
+  const { confirmed: confirmOverwrite, required: serverRequiresOverwrite } = consent
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PREVIEW_PAGE_SIZE)
 
@@ -313,13 +315,12 @@ export function ReportesPreviewTable({
         })),
       })
 
-      setServerRequiresOverwrite(false)
-      setConfirmOverwrite(false)
+      setConsent((current) => current.target === preview ? freshConsent : current)
       onConfirmed(response)
       return { status: 'success', error: null }
     } catch (err) {
       if (err instanceof HttpError && err.status === 409) {
-        setServerRequiresOverwrite(true)
+        setConsent((current) => current.target === preview ? { ...current, required: true } : current)
       }
       return {
         status: 'error',
@@ -487,7 +488,7 @@ export function ReportesPreviewTable({
                   <input
                     type="checkbox"
                     checked={confirmOverwrite}
-                    onChange={(e) => setConfirmOverwrite(e.target.checked)}
+                    onChange={(e) => setConsent({ ...consent, confirmed: e.target.checked })}
                     className="h-3.5 w-3.5 accent-guindo-900 cursor-pointer"
                   />
                   <span>Confirmo reemplazar la carga anterior de este periodo</span>
