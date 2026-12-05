@@ -228,14 +228,27 @@ function EstadisticasDashboardContent() {
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{activeError}</span>
           </span>
-          <button
-            type="button"
-            onClick={handleClearErrors}
-            aria-label="Cerrar error"
-            className="p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                handleClearErrors()
+                void refreshDashboard()
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-guindo-700/35 dark:border-guindo-500/60 bg-blanco dark:bg-dark-surface px-2.5 py-1 text-[11px] font-semibold text-guindo-900 dark:text-guindo-100 hover:bg-guindo-100 dark:hover:bg-guindo-900/50 cursor-pointer"
+            >
+              <RefreshCw className="h-3 w-3" />
+              <span>Reintentar</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleClearErrors}
+              aria-label="Cerrar error"
+              className="p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       )}
 

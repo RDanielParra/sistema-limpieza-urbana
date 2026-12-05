@@ -4,6 +4,7 @@ import {
   Loader2,
   Pencil,
   Power,
+  RefreshCw,
   Search,
   ShieldCheck,
   UserCheck,
@@ -71,6 +72,7 @@ export function UsuariosView() {
     setRoleFilter,
     setStatusFilter,
     clearFeedback,
+    reloadUsuarios,
   } = useUsuariosController()
 
   const [modalMode, setModalMode] = useState<'closed' | 'create' | 'edit'>(
@@ -204,14 +206,29 @@ export function UsuariosView() {
             )}
             <span>{state.error ?? state.feedback}</span>
           </span>
-          <button
-            type="button"
-            onClick={clearFeedback}
-            aria-label="Cerrar aviso"
-            className="p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer shrink-0"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {state.error && (
+              <button
+                type="button"
+                onClick={() => {
+                  clearFeedback()
+                  reloadUsuarios()
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-guindo-700/35 dark:border-guindo-500/60 bg-blanco dark:bg-dark-surface px-2.5 py-1 text-[11px] font-semibold text-guindo-900 dark:text-guindo-100 hover:bg-guindo-100 dark:hover:bg-guindo-900/50 cursor-pointer"
+              >
+                <RefreshCw className="h-3 w-3" />
+                <span>Reintentar</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={clearFeedback}
+              aria-label="Cerrar aviso"
+              className="p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer shrink-0"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       )}
 

@@ -22,7 +22,9 @@ import {
   useRef,
   useState,
 } from 'react'
+import { HttpError } from '../../core/services/http.client'
 import {
+  COMMON_SPECIAL_ACTIVITIES,
   MONTHS_ES,
   REPORT_CATEGORIES,
   STANDARD_ACTIVITY_CODES,
@@ -125,6 +127,8 @@ export function ReportesPreviewTable({
   const [searchTerm, setSearchTerm] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL')
   const [showWarnings, setShowWarnings] = useState(false)
+  const [confirmOverwrite, setConfirmOverwrite] = useState(false)
+  const [serverRequiresOverwrite, setServerRequiresOverwrite] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PREVIEW_PAGE_SIZE)
 
@@ -279,11 +283,22 @@ export function ReportesPreviewTable({
       }
     }
 
+    if ((existingLoadForPeriod || serverRequiresOverwrite) && !confirmOverwrite) {
+      return {
+        status: 'error',
+        error:
+          'Ya existe una carga para este periodo. Marca la casilla de confirmación de reemplazo arriba antes de guardar.',
+      }
+    }
+
     try {
       const response = await reportesService.confirmarCarga({
         mes: preview.mes,
         anio: preview.anio,
         nombreArchivo: preview.nombreArchivo,
+        reemplazarExistente: Boolean(
+          confirmOverwrite || existingLoadForPeriod || serverRequiresOverwrite,
+        ),
         registros: preview.registros.map((row) => ({
           fecha: row.fecha!,
           noCuadrilla: row.noCuadrilla,
@@ -298,9 +313,14 @@ export function ReportesPreviewTable({
         })),
       })
 
+      setServerRequiresOverwrite(false)
+      setConfirmOverwrite(false)
       onConfirmed(response)
       return { status: 'success', error: null }
     } catch (err) {
+      if (err instanceof HttpError && err.status === 409) {
+        setServerRequiresOverwrite(true)
+      }
       return {
         status: 'error',
         error:
@@ -444,27 +464,43 @@ export function ReportesPreviewTable({
             </div>
           </div>
 
-          {existingLoadForPeriod && (
+          {(existingLoadForPeriod || serverRequiresOverwrite) && (
             <div
               role="status"
               className="rounded-xl border border-dorado-500/55 bg-dorado-100/55 dark:bg-dorado-500/15 px-3.5 sm:px-4 py-3 flex items-start gap-2.5 text-xs text-dorado-700 dark:text-dorado-300"
             >
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-              <div className="space-y-0.5">
+              <div className="space-y-2 flex-1">
                 <p className="font-bold">
                   Ya existe una carga guardada para{' '}
                   {MONTHS_ES.find((m) => m.value === preview.mes)?.label ??
                     `Mes ${preview.mes}`}{' '}
                   {preview.anio}
                 </p>
-                <p className="text-[11px] opacity-90">
-                  Archivo actual: <strong>{existingLoadForPeriod.nombreArchivo}</strong> (
-                  {existingLoadForPeriod.totalRegistros.toLocaleString('es-MX')} registros). Al
-                  confirmar esta carga se reemplazará automáticamente la anterior.
-                </p>
+                {existingLoadForPeriod && (
+                  <p className="text-[11px] opacity-90">
+                    Archivo actual: <strong>{existingLoadForPeriod.nombreArchivo}</strong> (
+                    {existingLoadForPeriod.totalRegistros.toLocaleString('es-MX')} registros).
+                  </p>
+                )}
+                <label className="inline-flex items-center gap-2 cursor-pointer font-semibold text-gris-900 dark:text-dark-text bg-blanco/80 dark:bg-dark-surface/70 px-3 py-1.5 rounded-lg border border-dorado-500/40">
+                  <input
+                    type="checkbox"
+                    checked={confirmOverwrite}
+                    onChange={(e) => setConfirmOverwrite(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-guindo-900 cursor-pointer"
+                  />
+                  <span>Confirmo reemplazar la carga anterior de este periodo</span>
+                </label>
               </div>
             </div>
           )}
+
+          <datalist id="slu-special-activities-list">
+            {COMMON_SPECIAL_ACTIVITIES.map((item) => (
+              <option key={item} value={item} />
+            ))}
+          </datalist>
 
           {preview.advertencias.length > 0 && (
             <div className="rounded-xl border border-dorado-500/40 bg-dorado-100/40 dark:bg-dorado-500/10 overflow-hidden">
