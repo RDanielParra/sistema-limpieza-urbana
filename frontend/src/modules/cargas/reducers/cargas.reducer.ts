@@ -34,7 +34,7 @@ export function cargasReducer(
         isLoading: false,
         cargas: action.payload.cargas,
         solicitudes: action.payload.solicitudes,
-        error: null,
+        error: action.payload.partialError ?? null,
       }
 
     case 'FETCH_ERROR':

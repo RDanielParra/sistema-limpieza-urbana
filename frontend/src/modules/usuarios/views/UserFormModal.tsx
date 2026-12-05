@@ -7,6 +7,7 @@ import {
   Loader2,
   Lock,
   Pencil,
+  RefreshCw,
   Save,
   Shield,
   User,
@@ -56,6 +57,13 @@ export function UserFormModal({
   const [categoriasCatalogo, setCategoriasCatalogo] = useState<
     CategoriaCatalogoDto[]
   >([])
+  const [categoriasStatus, setCategoriasStatus] = useState<
+    'loading' | 'loaded' | 'error'
+  >('loading')
+  const [categoriasError, setCategoriasError] = useState<string | null>(null)
+  const [categoriasReloadKey, setCategoriasReloadKey] = useState(0)
+  const [confirmSinRestriccionCategorias, setConfirmSinRestriccionCategorias] =
+    useState(false)
   const [selectedCategorias, setSelectedCategorias] = useState<number[]>(
     editingUser?.categoriasPermitidasIds ?? [],
   )
@@ -73,13 +81,28 @@ export function UserFormModal({
       .then((cats) => {
         if (!controller.signal.aborted) {
           setCategoriasCatalogo(cats)
+          setCategoriasStatus('loaded')
+          setCategoriasError(null)
+          setConfirmSinRestriccionCategorias(false)
         }
       })
-      .catch(() => {
-        // Si falla la carga de categorías, se permite guardar sin restricción de categorías
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return
+        setCategoriasStatus('error')
+        setCategoriasError(
+          err instanceof Error && err.message
+            ? err.message
+            : 'No se pudo cargar el catálogo de categorías.',
+        )
       })
     return () => controller.abort()
-  }, [])
+  }, [categoriasReloadKey])
+
+  const handleRetryCategorias = () => {
+    setCategoriasStatus('loading')
+    setCategoriasError(null)
+    setCategoriasReloadKey((prev) => prev + 1)
+  }
 
   const toggleCategoriaPermitida = (id: number) => {
     setSelectedCategorias((prev) =>
@@ -160,6 +183,32 @@ export function UserFormModal({
         error:
           'Si deseas cambiar la contraseña, debe tener al menos 8 caracteres.',
         fieldError: 'password',
+        values: preserved,
+      }
+    }
+
+    if (rol === USER_ROLES.ANALISTA && categoriasStatus === 'loading') {
+      return {
+        status: 'error',
+        error:
+          'Espera un momento mientras termina de cargar el catálogo de categorías.',
+        fieldError: 'rol',
+        values: preserved,
+      }
+    }
+
+    if (
+      rol === USER_ROLES.ANALISTA &&
+      categoriasStatus === 'error' &&
+      !confirmSinRestriccionCategorias
+    ) {
+      return {
+        status: 'error',
+        error:
+          selectedCategorias.length > 0
+            ? 'No se pudo cargar el catálogo de categorías. Reintenta la carga o marca la confirmación para conservar las restricciones actuales.'
+            : 'No se pudo cargar el catálogo de categorías. Reintenta la carga o marca la confirmación explícita para guardar sin restricción de categorías.',
+        fieldError: 'rol',
         values: preserved,
       }
     }
@@ -472,7 +521,52 @@ export function UserFormModal({
                   </div>
                 </div>
 
-                {categoriasCatalogo.length > 0 && (
+                {categoriasStatus === 'loading' ? (
+                  <div className="flex items-center gap-2 rounded-lg border border-gris-200 dark:border-dark-border bg-blanco/70 dark:bg-dark-surface/70 px-3 py-2 text-[11px] text-gris-600 dark:text-dark-muted">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-guindo-900 dark:text-dorado-300 shrink-0" />
+                    <span>Cargando catálogo de categorías...</span>
+                  </div>
+                ) : categoriasStatus === 'error' ? (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-guindo-700/35 dark:border-guindo-600/60 bg-guindo-50 dark:bg-guindo-950/60 p-3 space-y-2.5 text-[11px] text-guindo-900 dark:text-guindo-100"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2">
+                        <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-guindo-900 dark:text-dorado-300" />
+                        <span>
+                          No se pudo cargar el catálogo de categorías
+                          {categoriasError ? ` (${categoriasError})` : ''}. Reintenta para restringir categorías o confirma continuar explícitamente.
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleRetryCategorias}
+                        disabled={isPending}
+                        className="inline-flex items-center gap-1 rounded-md border border-guindo-700/35 dark:border-guindo-500/60 bg-blanco dark:bg-dark-surface px-2.5 py-1 text-[11px] font-semibold text-guindo-900 dark:text-guindo-100 hover:bg-guindo-100 dark:hover:bg-guindo-900/50 cursor-pointer shrink-0"
+                      >
+                        <RefreshCw className="h-3 w-3" />
+                        <span>Reintentar</span>
+                      </button>
+                    </div>
+                    <label className="flex items-start gap-2 cursor-pointer font-semibold text-gris-900 dark:text-dark-text bg-blanco/85 dark:bg-dark-surface/80 px-2.5 py-2 rounded-md border border-guindo-700/20 dark:border-guindo-700/50">
+                      <input
+                        type="checkbox"
+                        checked={confirmSinRestriccionCategorias}
+                        disabled={isPending}
+                        onChange={(e) =>
+                          setConfirmSinRestriccionCategorias(e.target.checked)
+                        }
+                        className="mt-0.5 h-3.5 w-3.5 accent-guindo-900 cursor-pointer shrink-0"
+                      />
+                      <span>
+                        {selectedCategorias.length > 0
+                          ? `Confirmo guardar conservando las ${selectedCategorias.length} categoría(s) asignadas sin modificar el catálogo`
+                          : 'Confirmo guardar sin restricción de categorías (acceso a todas)'}
+                      </span>
+                    </label>
+                  </div>
+                ) : categoriasCatalogo.length > 0 ? (
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-semibold text-gris-800 dark:text-dark-text">
@@ -513,7 +607,7 @@ export function UserFormModal({
                       })}
                     </div>
                   </div>
-                )}
+                ) : null}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div className="space-y-1">

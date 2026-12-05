@@ -70,6 +70,7 @@ export type CargasAdminAction =
       payload: {
         cargas: CargaMensualAdminDto[]
         solicitudes: SolicitudEliminacionCargaDto[]
+        partialError?: string | null
       }
     }
   | { type: 'FETCH_ERROR'; payload: string }
