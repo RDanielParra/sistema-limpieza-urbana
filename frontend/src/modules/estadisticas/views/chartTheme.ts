@@ -1,3 +1,8 @@
+import {
+  getRuntimeBrandPalette,
+  hexToRgbTuple,
+} from '../../core/config/brand.config'
+
 export interface ChartThemeColors {
   primary: string
   primarySoft: string
@@ -9,70 +14,40 @@ export interface ChartThemeColors {
   activityColors: readonly string[]
 }
 
-const LIGHT_THEME: ChartThemeColors = {
-  primary: '#721b3a',
-  primarySoft: '#9d2c54',
-  secondary: '#c89e4f',
-  grid: '#cfd3dc',
-  axisText: '#4b4e57',
-  cursorFill: 'rgba(114, 27, 58, 0.08)',
-  categoryPalette: {
-    'Recorrido Diario': '#721b3a',
-    CIGA: '#c89e4f',
-    OFICIO: '#9d2c54',
-    Escuelas: '#2f6f7e',
-    Panteones: '#5c4b7d',
-    Puentes: '#b86b35',
-    'Feria / Expomex': '#3b7a57',
-    Descacharrizacion: '#8c4a6e',
-    Otros: '#6e727c',
-  },
-  activityColors: [
-    '#721b3a',
-    '#9d2c54',
-    '#b0883d',
-    '#c89e4f',
-    '#872347',
-    '#916d2b',
-    '#4b4e57',
-    '#5c2d50',
-    '#6d7a47',
-  ],
-}
-
-const DARK_THEME: ChartThemeColors = {
-  primary: '#c94a77',
-  primarySoft: '#b23561',
-  secondary: '#dbb872',
-  grid: '#3d3239',
-  axisText: '#b8acb3',
-  cursorFill: 'rgba(219, 184, 114, 0.08)',
-  categoryPalette: {
-    'Recorrido Diario': '#c94a77',
-    CIGA: '#dbb872',
-    OFICIO: '#e2749a',
-    Escuelas: '#5cb2c7',
-    Panteones: '#9d88c7',
-    Puentes: '#e0965e',
-    'Feria / Expomex': '#6ac290',
-    Descacharrizacion: '#d482ae',
-    Otros: '#9a8c95',
-  },
-  activityColors: [
-    '#c94a77',
-    '#dbb872',
-    '#e2749a',
-    '#c89e4f',
-    '#b23561',
-    '#e6cc96',
-    '#9a8c95',
-    '#a8759b',
-    '#9db06d',
-  ],
-}
-
 export function getChartThemeColors(isDark: boolean): ChartThemeColors {
-  return isDark ? DARK_THEME : LIGHT_THEME
+  const brand = getRuntimeBrandPalette(isDark)
+  const [r, g, b] = hexToRgbTuple(isDark ? brand.secondary : brand.primary)
+
+  return {
+    primary: brand.primary,
+    primarySoft: brand.primarySoft,
+    secondary: brand.secondary,
+    grid: brand.neutralBorder,
+    axisText: brand.neutralMuted,
+    cursorFill: `rgba(${r}, ${g}, ${b}, 0.08)`,
+    categoryPalette: {
+      'Recorrido Diario': brand.primary,
+      CIGA: brand.secondary,
+      OFICIO: brand.primarySoft,
+      Escuelas: brand.accent3,
+      Panteones: brand.accent4,
+      Puentes: brand.accent5,
+      'Feria / Expomex': brand.accent6,
+      Descacharrizacion: brand.accent7,
+      Otros: brand.neutralMuted,
+    },
+    activityColors: [
+      brand.primary,
+      brand.primarySoft,
+      brand.secondaryDark,
+      brand.secondary,
+      brand.accent3,
+      brand.accent4,
+      brand.accent5,
+      brand.accent6,
+      brand.neutralMuted,
+    ],
+  }
 }
 
 export function getCategoryColor(categoria: string, isDark: boolean): string {

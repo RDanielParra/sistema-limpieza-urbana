@@ -209,6 +209,7 @@ public sealed class UsuariosController : ControllerBase
             ? request.CategoriasPermitidasIds.Where(cid => cid > 0).Distinct().OrderBy(cid => cid).ToArray()
             : null;
 
+        using var authLock = await UserCacheGate.Auth.EnterAsync(id);
         const string selectSql = """
             SELECT id, nombre_completo, nombre_usuario, password_hash, rol, activo,
                    COALESCE(token_version, 1) AS token_version,
@@ -329,6 +330,7 @@ public sealed class UsuariosController : ControllerBase
             """;
 
         using var conn = _db.CreateConnection();
+        using var authLock = await UserCacheGate.Auth.EnterAsync(id);
         var actualizado = await conn.QueryFirstOrDefaultAsync<UsuarioDto>(sql, new
         {
             Id = id,

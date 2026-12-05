@@ -12,6 +12,17 @@ export const STANDARD_ACTIVITY_CODES = [
   { code: 'LA', label: 'Levantamiento de Árboles' },
 ] as const
 
+export const COMMON_SPECIAL_ACTIVITIES = [
+  'ANIMAL MUERTO',
+  'CACHARROS',
+  'LLANTAS',
+  'DESAZOLVE',
+  'MUEBLES',
+  'PODA',
+  'RESIDUOS VEGETALES',
+  'BASURA CLANDESTINA',
+] as const
+
 export type StandardActivityCode =
   (typeof STANDARD_ACTIVITY_CODES)[number]['code']
 
@@ -90,6 +101,7 @@ export interface ConfirmarReporteRequest {
   anio: number | null
   nombreArchivo: string
   registros: RegistroConfirmarDto[]
+  reemplazarExistente?: boolean
 }
 
 export interface ConfirmarReporteResponse {

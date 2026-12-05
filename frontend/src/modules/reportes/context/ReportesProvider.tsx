@@ -87,6 +87,21 @@ export function ReportesProvider({ children }: ReportesProviderProps) {
     }
   }, [fetchRecentLoads, stopTimer, isDemoMode, demoStoreVersion, authState.usuario?.id])
 
+  // Proteger ediciones sin confirmar contra recarga o cierre accidental de pestaña
+  useEffect(() => {
+    if (state.phase !== 'review') return
+
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload)
+    }
+  }, [state.phase])
+
   const startExcelUpload = useCallback(
     (file: File) => {
       abortControllerRef.current?.abort()

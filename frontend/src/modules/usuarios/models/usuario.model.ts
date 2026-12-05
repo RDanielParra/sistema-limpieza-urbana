@@ -7,6 +7,9 @@ export interface CrearUsuarioRequest {
   username: string
   password: string
   rol: UserRole
+  categoriasPermitidasIds?: number[] | null
+  fechaInicioPermitida?: string | null
+  fechaFinPermitida?: string | null
 }
 
 export interface ActualizarUsuarioRequest {
@@ -15,6 +18,9 @@ export interface ActualizarUsuarioRequest {
   rol: UserRole
   /** Opcional: si se deja vacío se mantiene la contraseña actual */
   password?: string
+  categoriasPermitidasIds?: number[] | null
+  fechaInicioPermitida?: string | null
+  fechaFinPermitida?: string | null
 }
 
 export interface ActualizarEstadoUsuarioRequest {
@@ -61,7 +67,14 @@ export interface UserFormState {
 }
 
 export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
-  Desarrollador: 'Acceso total: Capturar Reportes, Estadísticas y Usuarios.',
-  Coordinador: 'Acceso exclusivo a consulta y análisis de Estadísticas.',
-  Capturador: 'Acceso exclusivo a carga y edición de Capturar Reportes.',
+  Desarrollador:
+    'Acceso total: Capturar Reportes, Cargas Mensuales, Estadísticas y Usuarios.',
+  Jefatura:
+    'Mismos permisos que Coordinador: consulta y exportación completa de Estadísticas.',
+  Coordinador:
+    'Consulta ejecutiva completa y exportación de Estadísticas (Excel, PDF e imágenes).',
+  Analista:
+    'Consulta y exportación de Estadísticas con alcance restringible por categorías y/o fechas.',
+  Capturador:
+    'Carga de reportes Excel y consulta de sus propias cargas recientes (puede solicitar eliminación con motivo).',
 }
