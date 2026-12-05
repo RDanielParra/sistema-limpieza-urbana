@@ -26,7 +26,9 @@ import { UserFormModal } from './UserFormModal'
 const ROLE_FILTER_OPTIONS: readonly { value: RoleFilter; label: string }[] = [
   { value: 'ALL', label: 'Todos los roles' },
   { value: USER_ROLES.DESARROLLADOR, label: 'Desarrollador' },
+  { value: USER_ROLES.JEFATURA, label: 'Jefatura' },
   { value: USER_ROLES.COORDINADOR, label: 'Coordinador' },
+  { value: USER_ROLES.ANALISTA, label: 'Analista' },
   { value: USER_ROLES.CAPTURADOR, label: 'Capturador' },
 ]
 
@@ -41,21 +43,46 @@ function getRoleBadgeClass(rol: UserRole): string {
   switch (rol) {
     case USER_ROLES.DESARROLLADOR:
       return 'bg-guindo-100 dark:bg-guindo-900/50 text-guindo-900 dark:text-guindo-100 border-guindo-700/25 dark:border-guindo-600/50'
+    case USER_ROLES.JEFATURA:
     case USER_ROLES.COORDINADOR:
       return 'bg-dorado-100/80 dark:bg-dorado-500/15 text-dorado-700 dark:text-dorado-300 border-dorado-500/40'
+    case USER_ROLES.ANALISTA:
+      return 'bg-cyan-50 dark:bg-cyan-950/50 text-cyan-800 dark:text-cyan-200 border-cyan-600/25 dark:border-cyan-500/35'
     case USER_ROLES.CAPTURADOR:
       return 'bg-gris-100 dark:bg-dark-elevated text-gris-700 dark:text-dark-muted border-gris-300/80 dark:border-dark-border'
   }
 }
 
-function getRoleAccessSummary(rol: UserRole): string {
-  switch (rol) {
+function getRoleAccessSummary(usuario: Usuario): string {
+  switch (usuario.rol) {
     case USER_ROLES.DESARROLLADOR:
       return 'Reportes · Cargas Mensuales · Estadísticas · Usuarios'
+    case USER_ROLES.JEFATURA:
     case USER_ROLES.COORDINADOR:
-      return 'Estadísticas'
+      return 'Estadísticas completas'
+    case USER_ROLES.ANALISTA: {
+      const parts: string[] = []
+      if (
+        usuario.categoriasPermitidasIds &&
+        usuario.categoriasPermitidasIds.length > 0
+      ) {
+        parts.push(`${usuario.categoriasPermitidasIds.length} cat.`)
+      }
+      if (usuario.fechaInicioPermitida && usuario.fechaFinPermitida) {
+        parts.push(
+          `${usuario.fechaInicioPermitida} a ${usuario.fechaFinPermitida}`,
+        )
+      } else if (usuario.fechaInicioPermitida) {
+        parts.push(`Desde ${usuario.fechaInicioPermitida}`)
+      } else if (usuario.fechaFinPermitida) {
+        parts.push(`Hasta ${usuario.fechaFinPermitida}`)
+      }
+      return parts.length > 0
+        ? `Estadísticas (${parts.join(' · ')})`
+        : 'Estadísticas (sin restricciones)'
+    }
     case USER_ROLES.CAPTURADOR:
-      return 'Capturar Reportes · Cargas Mensuales'
+      return 'Capturar Reportes · Mis Cargas Recientes'
   }
 }
 
@@ -351,7 +378,7 @@ export function UsuariosView() {
                       <span>{usuario.rol}</span>
                     </span>
                     <span className="text-[11px] text-gris-700 dark:text-dark-muted">
-                      {getRoleAccessSummary(usuario.rol)}
+                      {getRoleAccessSummary(usuario)}
                     </span>
                   </div>
 
@@ -477,7 +504,7 @@ export function UsuariosView() {
                       </td>
 
                       <td className="py-3.5 px-4 text-gris-700 dark:text-dark-muted">
-                        {getRoleAccessSummary(usuario.rol)}
+                        {getRoleAccessSummary(usuario)}
                       </td>
 
                       <td className="py-3.5 px-4">

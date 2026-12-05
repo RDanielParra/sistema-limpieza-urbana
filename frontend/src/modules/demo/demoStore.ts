@@ -8,6 +8,7 @@ import {
 import type {
   CargaMensualAdminDto,
   EliminarCargaResponse,
+  SolicitudEliminacionCargaDto,
 } from '../cargas/models/carga.model'
 import { API_ENDPOINTS, DEFAULT_KG_PER_M3 } from '../core/config/api.config'
 import {
@@ -53,6 +54,8 @@ import {
 } from './demoMode'
 
 let store: DemoSeedData = createDemoSeedData()
+let demoSolicitudes: SolicitudEliminacionCargaDto[] = []
+let nextDemoSolicitudId = 501
 let storeVersion = 0
 const versionListeners = new Set<() => void>()
 
@@ -69,10 +72,37 @@ export function subscribeDemoStoreVersion(listener: () => void): () => void {
 
 export function resetDemoStore(): void {
   store = createDemoSeedData()
+  demoSolicitudes = []
+  nextDemoSolicitudId = 501
   storeVersion += 1
   for (const listener of versionListeners) {
     listener()
   }
+}
+
+function getDemoRecordsForCurrentUser(): RegistroOperativoConsultaDto[] {
+  const user = getCurrentDemoUser()
+  if (user.rol !== USER_ROLES.ANALISTA) return store.registros
+
+  const allowedCatNames =
+    user.categoriasPermitidasIds && user.categoriasPermitidasIds.length > 0
+      ? new Set(
+          DEMO_CATEGORIAS_CATALOGO.filter((c) =>
+            user.categoriasPermitidasIds?.includes(c.id),
+          ).map((c) => c.nombre),
+        )
+      : null
+
+  return store.registros.filter((r) => {
+    if (allowedCatNames && !allowedCatNames.has(r.categoria)) return false
+    if (user.fechaInicioPermitida && r.fecha < user.fechaInicioPermitida) {
+      return false
+    }
+    if (user.fechaFinPermitida && r.fecha > user.fechaFinPermitida) {
+      return false
+    }
+    return true
+  })
 }
 
 function round2(n: number): number {
@@ -422,6 +452,10 @@ async function handleDemoRequest<T>(
     let role: UserRole = USER_ROLES.DESARROLLADOR
     if (matchedUser) {
       role = matchedUser.rol
+    } else if (username.includes('jefa')) {
+      role = USER_ROLES.JEFATURA
+    } else if (username.includes('analista')) {
+      role = USER_ROLES.ANALISTA
     } else if (username.includes('coord') || username.includes('consulta')) {
       role = USER_ROLES.COORDINADOR
     } else if (username.includes('captur')) {
@@ -444,11 +478,22 @@ async function handleDemoRequest<T>(
     normalizedPath === API_ENDPOINTS.ESTADISTICAS.CATEGORIAS &&
     method === 'GET'
   ) {
+    const activeUser = getCurrentDemoUser()
+    if (
+      activeUser.rol === USER_ROLES.ANALISTA &&
+      activeUser.categoriasPermitidasIds &&
+      activeUser.categoriasPermitidasIds.length > 0
+    ) {
+      return DEMO_CATEGORIAS_CATALOGO.filter((c) =>
+        activeUser.categoriasPermitidasIds?.includes(c.id),
+      ).map((c) => ({ ...c })) as T
+    }
     return DEMO_CATEGORIAS_CATALOGO.map((c) => ({ ...c })) as T
   }
 
   if (normalizedPath === API_ENDPOINTS.ESTADISTICAS.BASE && method === 'GET') {
-    const filtered = filterRegistros(store.registros, {
+    const scopedRecords = getDemoRecordsForCurrentUser()
+    const filtered = filterRegistros(scopedRecords, {
       fechaInicio: getQueryString(options.query, 'fechaInicio'),
       fechaFin: getQueryString(options.query, 'fechaFin'),
       mes: getQueryNumber(options.query, 'mes'),
@@ -462,7 +507,8 @@ async function handleDemoRequest<T>(
     normalizedPath === API_ENDPOINTS.ESTADISTICAS.REGISTROS &&
     method === 'GET'
   ) {
-    const filtered = filterRegistros(store.registros, {
+    const scopedRecords = getDemoRecordsForCurrentUser()
+    const filtered = filterRegistros(scopedRecords, {
       fechaInicio: getQueryString(options.query, 'fechaInicio'),
       fechaFin: getQueryString(options.query, 'fechaFin'),
       mes: getQueryNumber(options.query, 'mes'),
@@ -577,10 +623,122 @@ async function handleDemoRequest<T>(
   }
 
   if (normalizedPath === API_ENDPOINTS.REPORTES.CARGAS && method === 'GET') {
-    const sorted: CargaMensualAdminDto[] = [...store.cargas].sort(
+    const activeUser = getCurrentDemoUser()
+    let list = store.cargas.map((carga) => {
+      const pending = demoSolicitudes.find(
+        (s) => s.cargaId === carga.id && s.estado === 'Pendiente',
+      )
+      return {
+        ...carga,
+        solicitudPendiente: pending
+          ? {
+              id: pending.id,
+              motivo: pending.motivo,
+              usuarioId: pending.usuarioId,
+              usuarioNombre: pending.usuarioNombre,
+              creadoEn: pending.creadoEn,
+            }
+          : null,
+      }
+    })
+
+    if (activeUser.rol === USER_ROLES.CAPTURADOR) {
+      const propias = list.filter((c) => c.usuarioId === activeUser.id)
+      list = propias.length > 0 ? propias : list.slice(0, 2)
+    }
+
+    const sorted: CargaMensualAdminDto[] = list.sort(
       (a, b) => b.anio - a.anio || b.mes - a.mes || b.id - a.id,
     )
     return sorted as T
+  }
+
+  const solicitarMatch = normalizedPath.match(
+    /^\/reportes\/cargas\/(\d+)\/solicitar-eliminacion$/,
+  )
+  if (solicitarMatch && method === 'POST') {
+    const cargaId = Number(solicitarMatch[1])
+    const carga = store.cargas.find((c) => c.id === cargaId)
+    if (!carga) {
+      throw new HttpError('No se encontró la carga mensual en el entorno demo.', {
+        status: 404,
+      })
+    }
+    const body = options.body as { motivo?: string }
+    const activeUser = getCurrentDemoUser()
+    const created: SolicitudEliminacionCargaDto = {
+      id: nextDemoSolicitudId++,
+      cargaId: carga.id,
+      mes: carga.mes,
+      anio: carga.anio,
+      nombreArchivo: carga.nombreArchivo,
+      usuarioId: activeUser.id,
+      usuarioNombre: activeUser.nombreCompleto,
+      motivo: body.motivo?.trim() || 'Solicitud desde entorno demo',
+      estado: 'Pendiente',
+      creadoEn: new Date().toISOString(),
+    }
+    demoSolicitudes.unshift(created)
+    return created as T
+  }
+
+  if (
+    normalizedPath === API_ENDPOINTS.REPORTES.SOLICITUDES_ELIMINACION &&
+    method === 'GET'
+  ) {
+    const activeUser = getCurrentDemoUser()
+    const list =
+      activeUser.rol === USER_ROLES.CAPTURADOR
+        ? demoSolicitudes.filter((s) => s.usuarioId === activeUser.id)
+        : demoSolicitudes
+    return [...list] as T
+  }
+
+  const aprobarMatch = normalizedPath.match(
+    /^\/reportes\/solicitudes-eliminacion\/(\d+)\/aprobar$/,
+  )
+  if (aprobarMatch && method === 'POST') {
+    const solId = Number(aprobarMatch[1])
+    const sol = demoSolicitudes.find((s) => s.id === solId)
+    if (!sol) {
+      throw new HttpError('No se encontró la solicitud en el entorno demo.', {
+        status: 404,
+      })
+    }
+    const idx = store.cargas.findIndex((c) => c.id === sol.cargaId)
+    let deletedRows = 0
+    if (idx >= 0) {
+      store.cargas.splice(idx, 1)
+      const beforeLen = store.registros.length
+      store.registros = store.registros.filter((r) => r.cargaId !== sol.cargaId)
+      deletedRows = beforeLen - store.registros.length
+    }
+    demoSolicitudes = demoSolicitudes.filter((s) => s.cargaId !== sol.cargaId)
+    const response: EliminarCargaResponse = {
+      id: sol.cargaId,
+      mes: sol.mes,
+      anio: sol.anio,
+      nombreArchivo: sol.nombreArchivo,
+      registrosEliminados: deletedRows,
+      mensaje: `Solicitud aprobada: carga #${sol.cargaId} eliminada en el entorno demo.`,
+    }
+    return response as T
+  }
+
+  const rechazarMatch = normalizedPath.match(
+    /^\/reportes\/solicitudes-eliminacion\/(\d+)\/rechazar$/,
+  )
+  if (rechazarMatch && method === 'POST') {
+    const solId = Number(rechazarMatch[1])
+    const sol = demoSolicitudes.find((s) => s.id === solId)
+    if (!sol) {
+      throw new HttpError('No se encontró la solicitud en el entorno demo.', {
+        status: 404,
+      })
+    }
+    sol.estado = 'Rechazada'
+    sol.resueltoEn = new Date().toISOString()
+    return { ...sol } as T
   }
 
   const deleteCargaMatch = normalizedPath.match(/^\/reportes\/cargas\/(\d+)$/)
@@ -634,6 +792,9 @@ async function handleDemoRequest<T>(
       username: normalizedUsername,
       rol: req.rol,
       activo: true,
+      categoriasPermitidasIds: req.categoriasPermitidasIds ?? null,
+      fechaInicioPermitida: req.fechaInicioPermitida ?? null,
+      fechaFinPermitida: req.fechaFinPermitida ?? null,
     }
     store.usuarios.unshift(created)
     return { ...created } as T
@@ -722,11 +883,12 @@ async function handleDemoBlobRequest(
 
   if (normalizedPath === API_ENDPOINTS.ESTADISTICAS.EXPORTAR_COMPARATIVA_EXCEL) {
     const payload = options.body as ComparativaExcelPayload
+    const scopedRecords = getDemoRecordsForCurrentUser()
     const statsA = buildEstadisticasResponse(
-      filterRegistros(store.registros, payload.filtroA as EstadisticasFiltroQuery),
+      filterRegistros(scopedRecords, payload.filtroA as EstadisticasFiltroQuery),
     )
     const statsB = buildEstadisticasResponse(
-      filterRegistros(store.registros, payload.filtroB as EstadisticasFiltroQuery),
+      filterRegistros(scopedRecords, payload.filtroB as EstadisticasFiltroQuery),
     )
 
     const lines = [
@@ -747,7 +909,7 @@ async function handleDemoBlobRequest(
     }
   }
 
-  const filtered = filterRegistros(store.registros, {
+  const filtered = filterRegistros(getDemoRecordsForCurrentUser(), {
     fechaInicio: getQueryString(options.query, 'fechaInicio'),
     fechaFin: getQueryString(options.query, 'fechaFin'),
     mes: getQueryNumber(options.query, 'mes'),

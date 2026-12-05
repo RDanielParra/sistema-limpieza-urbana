@@ -1,5 +1,30 @@
 import { MONTHS_ES } from '../../reportes/models/reporte.model'
 
+export interface SolicitudEliminacionResumenDto {
+  id: number
+  motivo: string
+  usuarioId: number
+  usuarioNombre: string
+  creadoEn: string
+}
+
+export interface SolicitudEliminacionCargaDto {
+  id: number
+  cargaId: number
+  mes: number
+  anio: number
+  nombreArchivo: string
+  usuarioId: number
+  usuarioNombre: string
+  motivo: string
+  estado: 'Pendiente' | 'Rechazada'
+  creadoEn: string
+  resueltoPor?: number | null
+  resueltoPorNombre?: string | null
+  resueltoEn?: string | null
+  comentarioResolucion?: string | null
+}
+
 export interface CargaMensualAdminDto {
   id: number
   mes: number
@@ -13,6 +38,7 @@ export interface CargaMensualAdminDto {
   totalM2?: number
   totalM3?: number
   totalKg?: number
+  solicitudPendiente?: SolicitudEliminacionResumenDto | null
 }
 
 export interface EliminarCargaResponse {
@@ -26,8 +52,11 @@ export interface EliminarCargaResponse {
 
 export interface CargasAdminState {
   cargas: CargaMensualAdminDto[]
+  solicitudes: SolicitudEliminacionCargaDto[]
   isLoading: boolean
   deletingCargaId: number | null
+  submittingSolicitudCargaId: number | null
+  resolvingSolicitudId: number | null
   yearFilter: number | 'ALL'
   searchTerm: string
   error: string | null
@@ -36,13 +65,35 @@ export interface CargasAdminState {
 
 export type CargasAdminAction =
   | { type: 'FETCH_START' }
-  | { type: 'FETCH_SUCCESS'; payload: CargaMensualAdminDto[] }
+  | {
+      type: 'FETCH_SUCCESS'
+      payload: {
+        cargas: CargaMensualAdminDto[]
+        solicitudes: SolicitudEliminacionCargaDto[]
+      }
+    }
   | { type: 'FETCH_ERROR'; payload: string }
   | { type: 'SET_YEAR_FILTER'; payload: number | 'ALL' }
   | { type: 'SET_SEARCH'; payload: string }
   | { type: 'DELETE_START'; payload: number }
   | { type: 'DELETE_SUCCESS'; payload: { id: number; message: string } }
   | { type: 'DELETE_ERROR'; payload: string }
+  | { type: 'SOLICITUD_START'; payload: number }
+  | {
+      type: 'SOLICITUD_SUCCESS'
+      payload: { solicitud: SolicitudEliminacionCargaDto; message: string }
+    }
+  | { type: 'SOLICITUD_ERROR'; payload: string }
+  | { type: 'RESOLVER_START'; payload: number }
+  | {
+      type: 'RESOLVER_APROBADA'
+      payload: { solicitudId: number; cargaId: number; message: string }
+    }
+  | {
+      type: 'RESOLVER_RECHAZADA'
+      payload: { solicitud: SolicitudEliminacionCargaDto; message: string }
+    }
+  | { type: 'RESOLVER_ERROR'; payload: string }
   | { type: 'CLEAR_FEEDBACK' }
 
 export function getMonthLabelEs(mes: number): string {
