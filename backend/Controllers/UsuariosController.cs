@@ -6,7 +6,6 @@ using LimpiezaUrbana.API.Models;
 using LimpiezaUrbana.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Caching.Memory;
 using Npgsql;
 
 namespace LimpiezaUrbana.API.Controllers;
@@ -29,18 +28,18 @@ public sealed class UsuariosController : ControllerBase
         "Rol inválido. Los roles permitidos son: Capturador, Analista, Coordinador, Jefatura, Desarrollador.";
 
     private readonly IDbConnectionFactory _db;
-    private readonly IMemoryCache _cache;
+    private readonly IUserAuthCacheService _authCache;
     private readonly IAnalistaScopeService _analistaScope;
     private readonly ILogger<UsuariosController> _logger;
 
     public UsuariosController(
         IDbConnectionFactory db,
-        IMemoryCache cache,
+        IUserAuthCacheService authCache,
         IAnalistaScopeService analistaScope,
         ILogger<UsuariosController> logger)
     {
         _db = db;
-        _cache = cache;
+        _authCache = authCache;
         _analistaScope = analistaScope;
         _logger = logger;
     }
@@ -286,7 +285,7 @@ public sealed class UsuariosController : ControllerBase
             tx.Commit();
             actualizado.CategoriasPermitidasIds = categoriasLimpias;
 
-            _cache.Remove($"usuario_auth_{id}");
+            _authCache.Invalidate(id);
             await _analistaScope.InvalidarCacheAsync(id);
 
             _logger.LogInformation(
@@ -349,9 +348,8 @@ public sealed class UsuariosController : ControllerBase
             actualizado.CategoriasPermitidasIds = scope.CategoriasPermitidasIds;
         }
 
-        _cache.Remove($"usuario_auth_{id}");
+        _authCache.Invalidate(id);
         await _analistaScope.InvalidarCacheAsync(id);
-
         _logger.LogInformation(
             "Usuario #{ActorId} cambió estado de cuenta #{TargetId} ('{Username}') a activo={Activo}",
             currentUserId, id, actualizado.Username, actualizado.Activo);
