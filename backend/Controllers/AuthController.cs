@@ -17,17 +17,20 @@ public sealed class AuthController : ControllerBase
 {
     private readonly IDbConnectionFactory _db;
     private readonly IJwtService _jwtService;
+    private readonly IAnalistaScopeService _analistaScope;
     private readonly IMemoryCache _cache;
     private readonly ILogger<AuthController> _logger;
 
     public AuthController(
         IDbConnectionFactory db,
         IJwtService jwtService,
+        IAnalistaScopeService analistaScope,
         IMemoryCache cache,
         ILogger<AuthController> logger)
     {
         _db = db;
         _jwtService = jwtService;
+        _analistaScope = analistaScope;
         _cache = cache;
         _logger = logger;
     }
@@ -75,17 +78,27 @@ public sealed class AuthController : ControllerBase
             "Inicio de sesión exitoso para usuario #{UserId} ('{Username}', rol {Rol}) desde IP {RemoteIp}",
             usuario.Id, usuario.NombreUsuario, usuario.Rol, remoteIp);
 
+        var usuarioDto = new UsuarioDto
+        {
+            Id = usuario.Id,
+            Username = usuario.NombreUsuario,
+            NombreCompleto = usuario.NombreCompleto,
+            Rol = usuario.Rol,
+            Activo = usuario.Activo
+        };
+
+        if (string.Equals(usuario.Rol, "Analista", StringComparison.Ordinal))
+        {
+            var scope = await _analistaScope.ObtenerAlcanceAsync(usuario.Id);
+            usuarioDto.CategoriasPermitidasIds = scope.CategoriasPermitidasIds;
+            usuarioDto.FechaInicioPermitida = scope.FechaInicioPermitida;
+            usuarioDto.FechaFinPermitida = scope.FechaFinPermitida;
+        }
+
         return Ok(new LoginResponse
         {
             Token = token,
-            Usuario = new UsuarioDto
-            {
-                Id = usuario.Id,
-                Username = usuario.NombreUsuario,
-                NombreCompleto = usuario.NombreCompleto,
-                Rol = usuario.Rol,
-                Activo = usuario.Activo
-            }
+            Usuario = usuarioDto
         });
     }
 
@@ -112,6 +125,14 @@ public sealed class AuthController : ControllerBase
         if (usuario is null || !usuario.Activo)
         {
             return Unauthorized(new { mensaje = "La cuenta no existe o ha sido desactivada." });
+        }
+
+        if (string.Equals(usuario.Rol, "Analista", StringComparison.Ordinal))
+        {
+            var scope = await _analistaScope.ObtenerAlcanceAsync(usuario.Id);
+            usuario.CategoriasPermitidasIds = scope.CategoriasPermitidasIds;
+            usuario.FechaInicioPermitida = scope.FechaInicioPermitida;
+            usuario.FechaFinPermitida = scope.FechaFinPermitida;
         }
 
         return Ok(usuario);

@@ -18,6 +18,9 @@ public sealed class UsuarioDto
     public string NombreCompleto { get; set; } = string.Empty;
     public string Rol { get; set; } = string.Empty;
     public bool Activo { get; set; }
+    public int[]? CategoriasPermitidasIds { get; set; }
+    public DateOnly? FechaInicioPermitida { get; set; }
+    public DateOnly? FechaFinPermitida { get; set; }
 }
 
 public sealed class LoginResponse
