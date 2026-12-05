@@ -112,9 +112,9 @@ builder.Services.AddRateLimiter(options =>
 });
 
 builder.Services.AddSingleton<IDbConnectionFactory, NpgsqlConnectionFactory>();
-builder.Services.AddSingleton<BrandingConfig>();
+builder.Services.AddSingleton<IUserAuthCacheService, UserAuthCacheService>();
 builder.Services.AddSingleton<IEstadisticasCacheService, EstadisticasCacheService>();
-builder.Services.AddScoped<IAnalistaScopeService, AnalistaScopeService>();
+builder.Services.AddSingleton<IAnalistaScopeService, AnalistaScopeService>();
 builder.Services.AddScoped<IJwtService, JwtService>();
 builder.Services.AddScoped<IExcelPreviewService, ExcelPreviewService>();
 builder.Services.AddScoped<IReportesPersistenceService, ReportesPersistenceService>();
@@ -152,24 +152,20 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                     return;
                 }
 
-                var cache = context.HttpContext.RequestServices.GetRequiredService<IMemoryCache>();
-                var cacheKey = $"usuario_auth_{userId}";
+                var authCache = context.HttpContext.RequestServices.GetRequiredService<IUserAuthCacheService>();
+                var db = context.HttpContext.RequestServices.GetRequiredService<IDbConnectionFactory>();
 
-                using var authLock = await UserCacheGate.Auth.EnterAsync(userId);
-                if (!cache.TryGetValue(cacheKey, out (bool Activo, string Rol, int TokenVersion) authState))
+                var authState = await authCache.GetOrLoadAsync(userId, async () =>
                 {
-                    var db = context.HttpContext.RequestServices.GetRequiredService<IDbConnectionFactory>();
                     using var conn = db.CreateConnection();
                     var row = await conn.QueryFirstOrDefaultAsync<(bool Activo, string Rol, int TokenVersion)?>(
                         "SELECT activo, rol, COALESCE(token_version, 1) AS token_version FROM usuarios WHERE id = @Id LIMIT 1;",
                         new { Id = userId });
 
-                    authState = row.HasValue
-                        ? (row.Value.Activo, row.Value.Rol, row.Value.TokenVersion)
-                        : (false, string.Empty, 0);
-
-                    cache.Set(cacheKey, authState, TimeSpan.FromSeconds(45));
-                }
+                    return row.HasValue
+                        ? new UserAuthState(row.Value.Activo, row.Value.Rol, row.Value.TokenVersion)
+                        : new UserAuthState(false, string.Empty, 0);
+                });
 
                 if (!authState.Activo)
                 {
