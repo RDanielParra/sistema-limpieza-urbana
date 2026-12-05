@@ -664,11 +664,17 @@ async function handleDemoRequest<T>(
         status: 404,
       })
     }
+    const yaPendiente = demoSolicitudes.some(
+      (s) => s.cargaId === cargaId && s.estado === 'Pendiente',
+    )
+    if (yaPendiente) {
+      throw new HttpError(
+        'Ya existe una solicitud de eliminación pendiente para esta carga mensual.',
+        { status: 409 },
+      )
+    }
     const body = options.body as { motivo?: string }
     const activeUser = getCurrentDemoUser()
-    if (demoSolicitudes.some((s) => s.cargaId === carga.id && s.estado === 'Pendiente')) {
-      throw new HttpError('La carga ya tiene una solicitud pendiente.', { status: 409 })
-    }
     const created: SolicitudEliminacionCargaDto = {
       id: nextDemoSolicitudId++,
       cargaId: carga.id,
