@@ -7,7 +7,6 @@ using LimpiezaUrbana.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace LimpiezaUrbana.API.Controllers;
 
@@ -17,18 +16,18 @@ public sealed class AuthController : ControllerBase
 {
     private readonly IDbConnectionFactory _db;
     private readonly IJwtService _jwtService;
-    private readonly IMemoryCache _cache;
+    private readonly IUserAuthCacheService _authCache;
     private readonly ILogger<AuthController> _logger;
 
     public AuthController(
         IDbConnectionFactory db,
         IJwtService jwtService,
-        IMemoryCache cache,
+        IUserAuthCacheService authCache,
         ILogger<AuthController> logger)
     {
         _db = db;
         _jwtService = jwtService;
-        _cache = cache;
+        _authCache = authCache;
         _logger = logger;
     }
 
@@ -171,7 +170,7 @@ public sealed class AuthController : ControllerBase
         });
 
         usuario.TokenVersion = nuevaVersion;
-        _cache.Remove($"usuario_auth_{userId}");
+        _authCache.Invalidate(userId);
 
         var nuevoToken = _jwtService.GenerarToken(usuario);
         _logger.LogInformation(

@@ -3,9 +3,9 @@ using Dapper;
 using LimpiezaUrbana.API.Data;
 using LimpiezaUrbana.API.DTOs;
 using LimpiezaUrbana.API.Models;
+using LimpiezaUrbana.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Caching.Memory;
 using Npgsql;
 
 namespace LimpiezaUrbana.API.Controllers;
@@ -23,16 +23,16 @@ public sealed class UsuariosController : ControllerBase
     };
 
     private readonly IDbConnectionFactory _db;
-    private readonly IMemoryCache _cache;
+    private readonly IUserAuthCacheService _authCache;
     private readonly ILogger<UsuariosController> _logger;
 
     public UsuariosController(
         IDbConnectionFactory db,
-        IMemoryCache cache,
+        IUserAuthCacheService authCache,
         ILogger<UsuariosController> logger)
     {
         _db = db;
-        _cache = cache;
+        _authCache = authCache;
         _logger = logger;
     }
 
@@ -162,7 +162,7 @@ public sealed class UsuariosController : ControllerBase
                 IncrementarVersion = incrementarVersion
             });
 
-            _cache.Remove($"usuario_auth_{id}");
+            _authCache.Invalidate(id);
 
             _logger.LogInformation(
                 "Usuario #{ActorId} editó cuenta #{TargetId} ('{Username}', rol {RolAnterior}->{RolNuevo}, passwordActualizada={CambioPassword})",
@@ -205,7 +205,7 @@ public sealed class UsuariosController : ControllerBase
             return NotFound(new { mensaje = $"No se encontró el usuario con id {id}." });
         }
 
-        _cache.Remove($"usuario_auth_{id}");
+        _authCache.Invalidate(id);
         _logger.LogInformation(
             "Usuario #{ActorId} cambió estado de cuenta #{TargetId} ('{Username}') a activo={Activo}",
             currentUserId, id, actualizado.Username, actualizado.Activo);
