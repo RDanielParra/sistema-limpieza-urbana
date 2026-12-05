@@ -286,7 +286,7 @@ public sealed class UsuariosController : ControllerBase
             actualizado.CategoriasPermitidasIds = categoriasLimpias;
 
             _authCache.Invalidate(id);
-            _analistaScope.InvalidarCache(id);
+            await _analistaScope.InvalidarCacheAsync(id);
 
             _logger.LogInformation(
                 "Usuario #{ActorId} editó cuenta #{TargetId} ('{Username}', rol {RolAnterior}->{RolNuevo}, passwordActualizada={CambioPassword})",
@@ -349,7 +349,7 @@ public sealed class UsuariosController : ControllerBase
         }
 
         _authCache.Invalidate(id);
-        _analistaScope.InvalidarCache(id);
+        await _analistaScope.InvalidarCacheAsync(id);
         _logger.LogInformation(
             "Usuario #{ActorId} cambió estado de cuenta #{TargetId} ('{Username}') a activo={Activo}",
             currentUserId, id, actualizado.Username, actualizado.Activo);

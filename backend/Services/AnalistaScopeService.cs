@@ -90,6 +90,7 @@ public sealed class AnalistaScopeService : IAnalistaScopeService
 
     public async Task InvalidarCacheAsync(int usuarioId)
     {
+        using var scopeLock = await UserCacheGate.Scope.EnterAsync(usuarioId);
         var key = BuildCacheKey(usuarioId);
         var gate = _gates.GetOrAdd(usuarioId, _ => new UserGate());
 
