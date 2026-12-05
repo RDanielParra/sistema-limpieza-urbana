@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Dapper;
 using LimpiezaUrbana.API.Data;
 using LimpiezaUrbana.API.DTOs;
@@ -27,6 +28,7 @@ public sealed class AnalistaScopeService : IAnalistaScopeService
 {
     private readonly IDbConnectionFactory _db;
     private readonly IMemoryCache _cache;
+    private readonly ConcurrentDictionary<int, UserGate> _gates = new();
 
     public AnalistaScopeService(IDbConnectionFactory db, IMemoryCache cache)
     {
@@ -37,9 +39,16 @@ public sealed class AnalistaScopeService : IAnalistaScopeService
     public async Task<AnalistaScope> ObtenerAlcanceAsync(int usuarioId)
     {
         var key = BuildCacheKey(usuarioId);
-        if (_cache.TryGetValue(key, out AnalistaScope? cached) && cached is not null)
+        var gate = _gates.GetOrAdd(usuarioId, _ => new UserGate());
+
+        long epochBefore;
+        lock (gate.Sync)
         {
-            return cached;
+            if (_cache.TryGetValue(key, out AnalistaScope? cached) && cached is not null)
+            {
+                return cached;
+            }
+            epochBefore = gate.Epoch;
         }
 
         const string sql = """
@@ -67,13 +76,27 @@ public sealed class AnalistaScopeService : IAnalistaScopeService
             FechaFinPermitida = fechas?.FechaFinPermitida
         };
 
-        _cache.Set(key, scope, TimeSpan.FromSeconds(45));
+        lock (gate.Sync)
+        {
+            if (gate.Epoch == epochBefore)
+            {
+                _cache.Set(key, scope, TimeSpan.FromSeconds(45));
+            }
+        }
+
         return scope;
     }
 
     public void InvalidarCache(int usuarioId)
     {
-        _cache.Remove(BuildCacheKey(usuarioId));
+        var key = BuildCacheKey(usuarioId);
+        var gate = _gates.GetOrAdd(usuarioId, _ => new UserGate());
+
+        lock (gate.Sync)
+        {
+            gate.Epoch++;
+            _cache.Remove(key);
+        }
     }
 
     /// <summary>
@@ -170,6 +193,12 @@ public sealed class AnalistaScopeService : IAnalistaScopeService
     }
 
     private static string BuildCacheKey(int usuarioId) => $"analista_scope_{usuarioId}";
+
+    private sealed class UserGate
+    {
+        public object Sync { get; } = new();
+        public long Epoch { get; set; }
+    }
 
     private sealed class FechasRow
     {
