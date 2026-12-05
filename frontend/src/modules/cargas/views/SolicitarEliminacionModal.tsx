@@ -1,13 +1,17 @@
-import { AlertTriangle, Loader2, Send, X } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { AlertCircle, AlertTriangle, Loader2, Send, X } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   formatPeriodoCarga,
   type CargaMensualAdminDto,
 } from '../models/carga.model'
 
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
 interface SolicitarEliminacionModalProps {
   carga: CargaMensualAdminDto
   isSubmitting: boolean
+  error?: string | null
   onConfirm: (motivo: string) => Promise<void>
   onClose: () => void
 }
@@ -15,15 +19,53 @@ interface SolicitarEliminacionModalProps {
 export function SolicitarEliminacionModal({
   carga,
   isSubmitting,
+  error = null,
   onConfirm,
   onClose,
 }: SolicitarEliminacionModalProps) {
   const [motivo, setMotivo] = useState('')
   const [validationError, setValidationError] = useState<string | null>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null
+    textareaRef.current?.focus()
+    return () => {
+      previouslyFocused?.focus()
+    }
+  }, [])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isSubmitting) onClose()
+      if (e.key === 'Escape' && !isSubmitting) {
+        onClose()
+        return
+      }
+
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+        )
+        if (focusables.length === 0) return
+
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        const active = document.activeElement
+
+        if (e.shiftKey) {
+          if (active === first || !dialogRef.current.contains(active)) {
+            e.preventDefault()
+            last.focus()
+          }
+        } else if (active === last || !dialogRef.current.contains(active)) {
+          e.preventDefault()
+          first.focus()
+        }
+      }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -52,7 +94,10 @@ export function SolicitarEliminacionModal({
         if (e.target === e.currentTarget && !isSubmitting) onClose()
       }}
     >
-      <div className="w-full max-w-md rounded-2xl bg-blanco dark:bg-dark-surface border border-gris-300 dark:border-dark-border shadow-2xl overflow-hidden animate-slu-sheet-up">
+      <div
+        ref={dialogRef}
+        className="w-full max-w-md rounded-2xl bg-blanco dark:bg-dark-surface border border-gris-300 dark:border-dark-border shadow-2xl overflow-hidden animate-slu-sheet-up"
+      >
         <div className="h-1.5 bg-gradient-to-r from-dorado-600 via-guindo-900 to-dorado-600" />
 
         <div className="px-5 py-4 border-b border-gris-200 dark:border-dark-border flex items-center justify-between gap-3">
@@ -84,6 +129,16 @@ export function SolicitarEliminacionModal({
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="p-5 space-y-4">
+          {error && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-xl border border-guindo-700/35 dark:border-guindo-600/60 bg-guindo-50 dark:bg-guindo-950/60 px-3 py-2.5 text-xs font-semibold text-guindo-900 dark:text-guindo-100"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-guindo-900 dark:text-dorado-300" />
+              <span>{error}</span>
+            </div>
+          )}
+
           <p className="text-xs text-gris-700 dark:text-dark-muted leading-relaxed">
             La carga no se eliminará de inmediato. Tu solicitud quedará pendiente
             para que el <strong>Desarrollador</strong> revise el motivo y apruebe
@@ -98,6 +153,7 @@ export function SolicitarEliminacionModal({
               Motivo de la solicitud
             </label>
             <textarea
+              ref={textareaRef}
               id="motivo-eliminacion"
               rows={3}
               maxLength={500}
