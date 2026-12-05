@@ -155,6 +155,7 @@ export interface EstadisticasFilterFormState {
 
 export interface EstadisticasState {
   filtros: EstadisticasFiltroQuery
+  filtrosCargados: EstadisticasFiltroQuery | null
   categorias: CategoriaCatalogoDto[]
   disponibilidad: DisponibilidadTemporal
   estadisticas: EstadisticasResponse | null
@@ -181,6 +182,7 @@ export type EstadisticasAction =
   | {
       type: 'FETCH_DASHBOARD_SUCCESS'
       payload: {
+        filtros: EstadisticasFiltroQuery
         estadisticas: EstadisticasResponse
         registros: RegistroOperativoConsultaDto[]
         disponibilidad?: DisponibilidadTemporal

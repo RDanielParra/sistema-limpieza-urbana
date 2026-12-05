@@ -1,3 +1,4 @@
+import { USER_ROLES, type UserRole } from '../../auth/models/auth.model'
 import {
   formatFechaCompleta,
   formatMesNombre,
@@ -8,6 +9,150 @@ import {
   type EstadisticasResponse,
   type MetricaEstadistica,
 } from '../models/estadisticas.model'
+
+export interface UsuarioAlcanceFecha {
+  rol: UserRole
+  fechaInicioPermitida?: string | null
+  fechaFinPermitida?: string | null
+}
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
+function getMonthDateBounds(anio: number, mes: number): { start: string; end: string } {
+  const lastDay = new Date(anio, mes, 0).getDate()
+  return {
+    start: `${anio}-${pad2(mes)}-01`,
+    end: `${anio}-${pad2(mes)}-${pad2(lastDay)}`,
+  }
+}
+
+function maxIsoDate(a?: string, b?: string): string | undefined {
+  if (a && b) return a >= b ? a : b
+  return a ?? b
+}
+
+function minIsoDate(a?: string, b?: string): string | undefined {
+  if (a && b) return a <= b ? a : b
+  return a ?? b
+}
+
+export function areFiltrosEqual(
+  a: EstadisticasFiltroQuery | null,
+  b: EstadisticasFiltroQuery | null,
+): boolean {
+  if (a === b) return true
+  if (!a || !b) return false
+  if (
+    (a.fechaInicio ?? '') !== (b.fechaInicio ?? '') ||
+    (a.fechaFin ?? '') !== (b.fechaFin ?? '') ||
+    a.mes !== b.mes ||
+    a.anio !== b.anio
+  ) {
+    return false
+  }
+  const catsA = a.categoriaIds ?? []
+  const catsB = b.categoriaIds ?? []
+  if (catsA.length !== catsB.length) return false
+  const sortedA = [...catsA].sort((x, y) => x - y)
+  const sortedB = [...catsB].sort((x, y) => x - y)
+  return sortedA.every((id, idx) => id === sortedB[idx])
+}
+
+/**
+ * Intersecta los filtros activos con el alcance de fechas permitido para usuarios Analista,
+ * evitando mostrar "Histórico completo" o rangos fuera de su permiso en resúmenes y PDF.
+ */
+export function computeEffectiveFiltrosForUser(
+  filtros: EstadisticasFiltroQuery,
+  usuario?: UsuarioAlcanceFecha | null,
+): EstadisticasFiltroQuery {
+  if (
+    !usuario ||
+    usuario.rol !== USER_ROLES.ANALISTA ||
+    (!usuario.fechaInicioPermitida && !usuario.fechaFinPermitida)
+  ) {
+    return filtros
+  }
+
+  const allowedStart = usuario.fechaInicioPermitida || undefined
+  const allowedEnd = usuario.fechaFinPermitida || undefined
+
+  if (filtros.fechaInicio || filtros.fechaFin) {
+    const effStart = maxIsoDate(filtros.fechaInicio, allowedStart)
+    const effEnd = minIsoDate(filtros.fechaFin, allowedEnd)
+    if (effStart && effEnd && effStart > effEnd) {
+      return {
+        ...filtros,
+        fechaInicio: allowedStart ?? filtros.fechaInicio,
+        fechaFin: allowedEnd ?? filtros.fechaFin,
+      }
+    }
+    return {
+      ...filtros,
+      fechaInicio: effStart,
+      fechaFin: effEnd,
+    }
+  }
+
+  if (filtros.anio !== undefined && filtros.mes !== undefined) {
+    const { start, end } = getMonthDateBounds(filtros.anio, filtros.mes)
+    const effStart = maxIsoDate(start, allowedStart) ?? start
+    const effEnd = minIsoDate(end, allowedEnd) ?? end
+    if (effStart === start && effEnd === end) {
+      return filtros
+    }
+    if (effStart > effEnd) {
+      return {
+        ...filtros,
+        fechaInicio: allowedStart,
+        fechaFin: allowedEnd,
+        mes: undefined,
+        anio: undefined,
+      }
+    }
+    return {
+      ...filtros,
+      fechaInicio: effStart,
+      fechaFin: effEnd,
+      mes: undefined,
+      anio: undefined,
+    }
+  }
+
+  if (filtros.anio !== undefined) {
+    const start = `${filtros.anio}-01-01`
+    const end = `${filtros.anio}-12-31`
+    const effStart = maxIsoDate(start, allowedStart) ?? start
+    const effEnd = minIsoDate(end, allowedEnd) ?? end
+    if (effStart === start && effEnd === end) {
+      return filtros
+    }
+    if (effStart > effEnd) {
+      return {
+        ...filtros,
+        fechaInicio: allowedStart,
+        fechaFin: allowedEnd,
+        mes: undefined,
+        anio: undefined,
+      }
+    }
+    return {
+      ...filtros,
+      fechaInicio: effStart,
+      fechaFin: effEnd,
+      mes: undefined,
+      anio: undefined,
+    }
+  }
+
+  return {
+    ...filtros,
+    fechaInicio: allowedStart,
+    fechaFin: allowedEnd,
+  }
+}
 
 export function formatActividadesCount(count: number): string {
   const formatted = formatNumberEs(count, 0)
@@ -24,6 +169,18 @@ export function formatTrabajosCount(count: number): string {
 }
 
 export function describePeriodoHumano(filtros: EstadisticasFiltroQuery): string {
+  if (filtros.mes !== undefined && filtros.anio === undefined) {
+    if (filtros.fechaInicio && filtros.fechaFin) {
+      return `${formatMesNombre(filtros.mes)} (del ${formatFechaCompleta(filtros.fechaInicio)} al ${formatFechaCompleta(filtros.fechaFin)})`
+    }
+    if (filtros.fechaInicio) {
+      return `${formatMesNombre(filtros.mes)} (desde ${formatFechaCompleta(filtros.fechaInicio)})`
+    }
+    if (filtros.fechaFin) {
+      return `${formatMesNombre(filtros.mes)} (hasta ${formatFechaCompleta(filtros.fechaFin)})`
+    }
+    return `${formatMesNombre(filtros.mes)} (todos los años)`
+  }
   if (filtros.fechaInicio && filtros.fechaFin) {
     return `Del ${formatFechaCompleta(filtros.fechaInicio)} al ${formatFechaCompleta(filtros.fechaFin)}`
   }
@@ -38,9 +195,6 @@ export function describePeriodoHumano(filtros: EstadisticasFiltroQuery): string 
   }
   if (filtros.anio !== undefined) {
     return `Año ${filtros.anio}`
-  }
-  if (filtros.mes !== undefined) {
-    return `${formatMesNombre(filtros.mes)} (todos los años)`
   }
   return 'Histórico completo'
 }

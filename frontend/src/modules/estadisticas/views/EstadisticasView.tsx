@@ -21,7 +21,9 @@ import { useEstadisticasController } from '../hooks/useEstadisticasController'
 import { getMetricaConfig } from '../models/estadisticas.model'
 import { estadisticasService } from '../services/estadisticas.service'
 import {
+  areFiltrosEqual,
   buildExecutiveSummaryText,
+  computeEffectiveFiltrosForUser,
   describePeriodoHumano,
 } from '../utils/estadisticasResumenTexto'
 import { exportEstadisticasPdf } from '../utils/pdfReportExport'
@@ -92,22 +94,41 @@ function EstadisticasDashboardContent() {
   const [isExportingPdf, setIsExportingPdf] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
 
+  const areFiltrosSynced = useMemo(
+    () =>
+      state.filtrosCargados !== null &&
+      areFiltrosEqual(state.filtros, state.filtrosCargados),
+    [state.filtros, state.filtrosCargados],
+  )
+
+  const effectiveFiltrosForLoaded = useMemo(
+    () =>
+      computeEffectiveFiltrosForUser(
+        state.filtrosCargados ?? state.filtros,
+        usuarioActual,
+      ),
+    [state.filtrosCargados, state.filtros, usuarioActual],
+  )
+
   const executiveSummary = useMemo(() => {
     if (!state.estadisticas) return null
-    return buildExecutiveSummaryText(state.estadisticas, state.filtros)
-  }, [state.estadisticas, state.filtros])
+    return buildExecutiveSummaryText(state.estadisticas, effectiveFiltrosForLoaded)
+  }, [state.estadisticas, effectiveFiltrosForLoaded])
 
-  const periodoHumano = describePeriodoHumano(state.filtros)
+  const periodoHumano = describePeriodoHumano(effectiveFiltrosForLoaded)
 
   const handleExportPdf = async () => {
-    if (!state.estadisticas) return
+    if (!state.estadisticas || state.isLoadingDashboard || !areFiltrosSynced) {
+      return
+    }
     setExportError(null)
     setIsExportingPdf(true)
     try {
       await exportEstadisticasPdf(
         state.estadisticas,
-        state.filtros,
+        effectiveFiltrosForLoaded,
         state.metricaActiva,
+        analistaScopeLabel,
       )
     } catch (err: unknown) {
       setExportError(
@@ -213,6 +234,7 @@ function EstadisticasDashboardContent() {
                 type="button"
                 disabled={
                   state.isLoadingDashboard ||
+                  !areFiltrosSynced ||
                   isExportingPdf ||
                   !state.estadisticas ||
                   state.estadisticas.totales.totalRegistros === 0

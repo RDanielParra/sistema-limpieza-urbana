@@ -7,6 +7,7 @@ import {
 
 export const INITIAL_ESTADISTICAS_STATE: EstadisticasState = {
   filtros: {},
+  filtrosCargados: null,
   categorias: [],
   disponibilidad: EMPTY_DISPONIBILIDAD_TEMPORAL,
   estadisticas: null,
@@ -76,11 +77,12 @@ export function estadisticasReducer(
 
     case 'FETCH_DASHBOARD_SUCCESS': {
       const adaptive = getAdaptiveSeriesConfig(
-        state.filtros,
+        action.payload.filtros,
         action.payload.estadisticas,
       )
       return {
         ...state,
+        filtrosCargados: action.payload.filtros,
         estadisticas: action.payload.estadisticas,
         registros: action.payload.registros,
         disponibilidad: action.payload.disponibilidad ?? state.disponibilidad,

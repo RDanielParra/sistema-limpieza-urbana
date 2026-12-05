@@ -41,6 +41,7 @@ export async function exportEstadisticasPdf(
   estadisticas: EstadisticasResponse,
   filtros: EstadisticasFiltroQuery,
   metricaActiva: MetricaEstadistica,
+  alcanceNota?: string | null,
 ): Promise<void> {
   const doc = new jsPDF({
     orientation: 'portrait',
@@ -128,11 +129,21 @@ export async function exportEstadisticasPdf(
       y + 13,
     )
 
+    let headerBottom = y + 15.5
+    if (alcanceNota) {
+      doc.setFont('helvetica', 'italic')
+      doc.setFontSize(7.5)
+      doc.setTextColor(...secondaryRgb)
+      const scopeLines = doc.splitTextToSize(`Alcance aplicado: ${alcanceNota}`, contentW)
+      doc.text(scopeLines[0], margin, y + 17.5)
+      headerBottom = y + 19.5
+    }
+
     doc.setDrawColor(...borderRgb)
     doc.setLineWidth(0.3)
-    doc.line(margin, y + 15.5, pageW - margin, y + 15.5)
+    doc.line(margin, headerBottom, pageW - margin, headerBottom)
 
-    return y + 20
+    return headerBottom + 4.5
   }
 
   // =========================================================================
