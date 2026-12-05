@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
 import { useAuthController } from '../../auth/hooks/useAuthController'
 import { USER_ROLES } from '../../auth/models/auth.model'
+import { HttpError } from '../../core/services/http.client'
 import { useReportesController } from '../../reportes/hooks/useReportesController'
 import {
   formatPeriodoCarga,
@@ -36,19 +37,41 @@ export function useCargasController() {
     dispatch({ type: 'FETCH_START' })
 
     try {
-      const [loads, requests] = await Promise.allSettled([
+      const [cargasResult, solicitudesResult] = await Promise.allSettled([
         cargasService.listarCargas(controller.signal),
-        isDesarrollador || isCapturador
-          ? cargasService.listarSolicitudesEliminacion(controller.signal)
-          : Promise.resolve([]),
+        cargasService.listarSolicitudesEliminacion(controller.signal),
       ])
       if (controller.signal.aborted) return
-      if (loads.status === 'rejected') throw loads.reason
-      if (requests.status === 'rejected') {
-        dispatch({ type: 'FETCH_PARTIAL', payload: loads.value })
-        return
+
+      if (cargasResult.status === 'rejected') {
+        throw cargasResult.reason
       }
-      dispatch({ type: 'FETCH_SUCCESS', payload: { cargas: loads.value, solicitudes: requests.value } })
+
+      let solicitudes: SolicitudEliminacionCargaDto[] = []
+      let partialError: string | null = null
+
+      if (solicitudesResult.status === 'fulfilled') {
+        solicitudes = solicitudesResult.value
+      } else {
+        const reason: unknown = solicitudesResult.reason
+        if (reason instanceof DOMException && reason.name === 'AbortError') {
+          return
+        }
+        const isExpectedRoleDenial =
+          reason instanceof HttpError &&
+          (reason.status === 403 || reason.status === 404)
+        if (!isExpectedRoleDenial) {
+          partialError =
+            reason instanceof Error && reason.message
+              ? `No se pudieron cargar las solicitudes de eliminación pendientes: ${reason.message}`
+              : 'No se pudieron cargar las solicitudes de eliminación pendientes. Usa "Reintentar" para intentarlo de nuevo.'
+        }
+      }
+
+      dispatch({
+        type: 'FETCH_SUCCESS',
+        payload: { cargas: cargasResult.value, solicitudes, partialError },
+      })
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === 'AbortError') return
       const message =
@@ -57,7 +80,7 @@ export function useCargasController() {
           : 'No se pudo cargar el historial de cargas mensuales.'
       dispatch({ type: 'FETCH_ERROR', payload: message })
     }
-  }, [isCapturador, isDesarrollador])
+  }, [])
 
   useEffect(() => {
     void loadCargas()
