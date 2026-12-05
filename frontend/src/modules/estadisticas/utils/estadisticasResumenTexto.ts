@@ -202,9 +202,9 @@ export function describePeriodoHumano(filtros: EstadisticasFiltroQuery): string 
 export function buildExecutiveSummaryText(
   estadisticas: EstadisticasResponse,
   filtros: EstadisticasFiltroQuery,
-  periodo = describePeriodoHumano(filtros),
 ): string {
   const t = estadisticas.totales
+  const periodo = describePeriodoHumano(filtros)
 
   if (t.totalRegistros === 0) {
     return `No se encontraron registros operativos para el periodo "${periodo}" con los filtros seleccionados.`

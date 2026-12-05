@@ -74,10 +74,6 @@ export function UserFormModal({
     editingUser?.fechaFinPermitida ?? '',
   )
 
-  const [catalogAttempt, setCatalogAttempt] = useState(0)
-  const [catalogFailed, setCatalogFailed] = useState(false)
-  const [allowAll, setAllowAll] = useState(false)
-
   useEffect(() => {
     const controller = new AbortController()
     estadisticasService
@@ -664,7 +660,7 @@ export function UserFormModal({
             </button>
             <button
               type="submit"
-              disabled={isPending || (selectedRole === USER_ROLES.ANALISTA && !categoriasCatalogo.length && !selectedCategorias.length && !allowAll)}
+              disabled={isPending}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-guindo-900 hover:bg-guindo-800 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco px-4 py-2.5 sm:py-2 text-xs font-semibold shadow-sm transition-colors disabled:opacity-60 cursor-pointer"
             >
               {isPending ? (

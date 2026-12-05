@@ -61,6 +61,7 @@ export async function exportEstadisticasPdf(
   const margin = 14
   const contentW = pageW - margin * 2
   const isDemo = isDemoModeActive()
+  const periodoLabel = describePeriodoHumano(filtros)
   const metricaConfig = getMetricaConfig(metricaActiva)
   const fechaEmision = new Date().toLocaleString('es-MX', {
     day: '2-digit',
@@ -151,7 +152,7 @@ export async function exportEstadisticasPdf(
   let y = drawPageHeader('Resumen e Indicadores')
 
   // Bloque "En resumen" (borde fino izquierdo, fondo blanco)
-  const summaryText = buildExecutiveSummaryText(estadisticas, filtros, periodoLabel)
+  const summaryText = buildExecutiveSummaryText(estadisticas, filtros)
   const summaryLines = doc.splitTextToSize(summaryText, contentW - 8)
   const summaryBoxH = summaryLines.length * 4.4 + 8
 
