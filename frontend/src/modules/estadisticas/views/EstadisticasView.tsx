@@ -3,15 +3,16 @@ import {
   BarChart3,
   Clock,
   FileSpreadsheet,
+  FileText,
   GitCompareArrows,
   Loader2,
   Lock,
-  Printer,
   RefreshCw,
   Search,
+  Sparkles,
   X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useAuthController } from '../../auth/hooks/useAuthController'
 import { USER_ROLES } from '../../auth/models/auth.model'
 import { useSlidingIndicator } from '../../core/hooks/useSlidingIndicator'
@@ -19,6 +20,11 @@ import { EstadisticasProvider } from '../context/EstadisticasProvider'
 import { useEstadisticasController } from '../hooks/useEstadisticasController'
 import { getMetricaConfig } from '../models/estadisticas.model'
 import { estadisticasService } from '../services/estadisticas.service'
+import {
+  buildExecutiveSummaryText,
+  describePeriodoHumano,
+} from '../utils/estadisticasResumenTexto'
+import { exportEstadisticasPdf } from '../utils/pdfReportExport'
 import { EstadisticasActividadChart } from './EstadisticasActividadChart'
 import { EstadisticasBuscadorPanel } from './EstadisticasBuscadorPanel'
 import { EstadisticasCategoriaChart } from './EstadisticasCategoriaChart'
@@ -83,7 +89,37 @@ function EstadisticasDashboardContent() {
     return parts.join(' · ')
   })()
   const [isExportingExcel, setIsExportingExcel] = useState(false)
+  const [isExportingPdf, setIsExportingPdf] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
+
+  const executiveSummary = useMemo(() => {
+    if (!state.estadisticas) return null
+    return buildExecutiveSummaryText(state.estadisticas, state.filtros)
+  }, [state.estadisticas, state.filtros])
+
+  const periodoHumano = describePeriodoHumano(state.filtros)
+
+  const handleExportPdf = async () => {
+    if (!state.estadisticas) return
+    setExportError(null)
+    setIsExportingPdf(true)
+    try {
+      await exportEstadisticasPdf(
+        state.estadisticas,
+        state.filtrosCargados,
+        state.metricaActiva,
+        describePeriodoHumano(state.filtrosCargados, usuarioActual?.rol === USER_ROLES.ANALISTA ? usuarioActual : undefined),
+      )
+    } catch (err: unknown) {
+      setExportError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo generar el reporte PDF.',
+      )
+    } finally {
+      setIsExportingPdf(false)
+    }
+  }
 
   const {
     containerRef: viewTabsRef,
@@ -176,13 +212,22 @@ function EstadisticasDashboardContent() {
 
               <button
                 type="button"
-                disabled={state.isLoadingDashboard || !state.estadisticas}
-                onClick={() => window.print()}
-                title="Imprimir o guardar este reporte como PDF"
+                disabled={
+                  state.isLoadingDashboard ||
+                  isExportingPdf ||
+                  !state.estadisticas ||
+                  state.estadisticas.totales.totalRegistros === 0
+                }
+                onClick={() => void handleExportPdf()}
+                title="Descargar reporte ejecutivo PDF limpio y listo para imprimir sin gastar tinta"
                 className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated hover:border-dorado-500 text-gris-800 dark:text-dark-text hover:text-guindo-900 dark:hover:text-dorado-300 px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
               >
-                <Printer className="h-3.5 w-3.5" />
-                <span>PDF</span>
+                {isExportingPdf ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <FileText className="h-3.5 w-3.5" />
+                )}
+                <span>{isExportingPdf ? 'PDF...' : 'PDF'}</span>
               </button>
 
               <button
@@ -322,16 +367,35 @@ function EstadisticasDashboardContent() {
         <div key="panel-general" className="animate-slu-panel-in space-y-4 sm:space-y-5">
           <EstadisticasFiltersBar />
 
+          {executiveSummary && !state.isLoadingDashboard && (
+            <section
+              aria-label="Resumen en lenguaje claro"
+              className="rounded-2xl border border-guindo-900/20 dark:border-dorado-400/25 bg-blanco dark:bg-dark-surface px-4 py-3.5 sm:px-5 sm:py-4 shadow-2xs flex items-start gap-3"
+            >
+              <div className="h-8 w-8 rounded-xl bg-guindo-100 dark:bg-guindo-900/50 text-guindo-900 dark:text-dorado-300 flex items-center justify-center shrink-0 mt-0.5">
+                <Sparkles className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <span className="block text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-guindo-900 dark:text-dorado-300">
+                  En resumen · {periodoHumano}
+                </span>
+                <p className="text-xs sm:text-sm text-gris-800 dark:text-dark-text leading-relaxed">
+                  {executiveSummary}
+                </p>
+              </div>
+            </section>
+          )}
+
           <div className="space-y-2">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-1">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-gris-500 dark:text-dark-muted">
-                <span className="sm:hidden">Toca un indicador para enfocar gráficas</span>
+                <span className="sm:hidden">Toca un indicador para cambiar las gráficas</span>
                 <span className="hidden sm:inline">
-                  Totales acumulados — haz clic en un indicador para enfocar las gráficas
+                  Resumen de totales — toca cualquier tarjeta para cambiar la gráfica de abajo
                 </span>
               </span>
               <span className="text-[11px] font-semibold text-guindo-900 dark:text-dorado-300">
-                Métrica activa: {metricaConfig.label} ({metricaConfig.unit})
+                Mostrando en gráficas: {metricaConfig.label} ({metricaConfig.unit})
               </span>
             </div>
             <EstadisticasKpiGrid />
