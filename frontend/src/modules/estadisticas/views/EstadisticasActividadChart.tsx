@@ -1,11 +1,21 @@
-import { ListChecks } from 'lucide-react'
-import { useMemo } from 'react'
+import { ImageDown, ListChecks, Loader2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { getRuntimeBrandPalette } from '../../core/config/brand.config'
 import { useThemeController } from '../../core/hooks/useThemeController'
 import { useEstadisticasController } from '../hooks/useEstadisticasController'
 import {
   formatNumberEs,
   type EstadisticaActividadDto,
 } from '../models/estadisticas.model'
+import {
+  downloadCanvasAsPng,
+  renderHorizontalBarsCanvas,
+} from '../utils/chartImageExport'
+import {
+  buildAccionesCaption,
+  describePeriodoHumano,
+  formatActividadesCount,
+} from '../utils/estadisticasResumenTexto'
 import { getChartThemeColors } from './chartTheme'
 
 interface AccionFrecuenciaRow extends EstadisticaActividadDto {
@@ -16,6 +26,7 @@ interface AccionFrecuenciaRow extends EstadisticaActividadDto {
 export function EstadisticasActividadChart() {
   const { isDark } = useThemeController()
   const { state } = useEstadisticasController()
+  const [isExportingPng, setIsExportingPng] = useState(false)
   const colors = getChartThemeColors(isDark)
 
   const totalActividades = state.estadisticas?.totales.totalRegistros ?? 0
@@ -34,6 +45,37 @@ export function EstadisticasActividadChart() {
       }))
   }, [state.estadisticas, totalActividades, colors.activityColors])
 
+  const periodoLabel = describePeriodoHumano(state.filtros)
+
+  const handleDownloadPng = async () => {
+    if (rows.length === 0) return
+    setIsExportingPng(true)
+    try {
+      const lightPalette = getRuntimeBrandPalette(false)
+      const caption = buildAccionesCaption(
+        periodoLabel,
+        totalActividades,
+        rows,
+      )
+      const canvas = await renderHorizontalBarsCanvas(
+        rows.slice(0, 12).map((item) => ({
+          label: `${item.clave} — ${item.actividad}`,
+          value: item.totalRegistros,
+          valueLabel: `${formatNumberEs(item.totalRegistros, 0)} (${formatNumberEs(item.porcentajePresencia, 0)}%)`,
+          color: lightPalette.secondary,
+        })),
+        {
+          title: 'Tareas más frecuentes en sitio',
+          subtitle: `Periodo: ${periodoLabel}`,
+          description: caption,
+        },
+      )
+      await downloadCanvasAsPng(canvas, 'grafica_acciones_en_sitio.png')
+    } finally {
+      setIsExportingPng(false)
+    }
+  }
+
   return (
     <section className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm p-4 sm:p-5 flex flex-col gap-4 transition-colors duration-200 h-full">
       <div className="flex items-start justify-between gap-2.5">
@@ -44,17 +86,32 @@ export function EstadisticasActividadChart() {
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-base font-bold text-gris-900 dark:text-dark-text">
-                Acciones en sitio
+                Tareas más frecuentes
               </h2>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gris-100 dark:bg-dark-elevated text-gris-700 dark:text-dark-muted border border-gris-300 dark:border-dark-border">
                 Solo referencia
               </span>
             </div>
             <p className="text-xs text-gris-500 dark:text-dark-muted">
-              Frecuencia con que se marcó cada acción (BM, CZ, PB, LB…) dentro de las actividades realizadas.
+              Cuántas veces se marcó cada tipo de trabajo (barrido, chapoleo, ramas, etc.).
             </p>
           </div>
         </div>
+
+        <button
+          type="button"
+          disabled={isExportingPng || rows.length === 0}
+          onClick={() => void handleDownloadPng()}
+          title="Descargar gráfica como imagen PNG con descripción"
+          className="no-print inline-flex items-center gap-1.5 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated hover:border-dorado-500 text-gris-700 dark:text-dark-text hover:text-guindo-900 dark:hover:text-dorado-300 px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+        >
+          {isExportingPng ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <ImageDown className="h-3.5 w-3.5" />
+          )}
+          <span className="hidden sm:inline">Imagen</span>
+        </button>
       </div>
 
       {rows.length === 0 ? (
@@ -105,11 +162,11 @@ export function EstadisticasActividadChart() {
           </div>
 
           <p className="pt-2.5 border-t border-gris-200/80 dark:border-dark-border text-[11px] text-gris-500 dark:text-dark-muted leading-relaxed">
-            Una misma actividad (ubicación atendida) puede incluir varias acciones a la vez; los porcentajes indican en qué proporción de las{' '}
+            Una misma ubicación puede incluir varias tareas a la vez; los porcentajes muestran en qué proporción de{' '}
             <strong className="text-gris-700 dark:text-dark-text tabular-nums">
-              {formatNumberEs(totalActividades, 0)}
+              {formatActividadesCount(totalActividades)}
             </strong>{' '}
-            actividades realizadas estuvo presente cada acción.
+            estuvo presente cada una.
           </p>
         </>
       )}

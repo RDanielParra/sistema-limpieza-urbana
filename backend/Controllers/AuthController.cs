@@ -74,17 +74,27 @@ public sealed class AuthController : ControllerBase
             "Inicio de sesión exitoso para usuario #{UserId} ('{Username}', rol {Rol}) desde IP {RemoteIp}",
             usuario.Id, usuario.NombreUsuario, usuario.Rol, remoteIp);
 
+        var usuarioDto = new UsuarioDto
+        {
+            Id = usuario.Id,
+            Username = usuario.NombreUsuario,
+            NombreCompleto = usuario.NombreCompleto,
+            Rol = usuario.Rol,
+            Activo = usuario.Activo
+        };
+
+        if (string.Equals(usuario.Rol, "Analista", StringComparison.Ordinal))
+        {
+            var scope = await _analistaScope.ObtenerAlcanceAsync(usuario.Id);
+            usuarioDto.CategoriasPermitidasIds = scope.CategoriasPermitidasIds;
+            usuarioDto.FechaInicioPermitida = scope.FechaInicioPermitida;
+            usuarioDto.FechaFinPermitida = scope.FechaFinPermitida;
+        }
+
         return Ok(new LoginResponse
         {
             Token = token,
-            Usuario = new UsuarioDto
-            {
-                Id = usuario.Id,
-                Username = usuario.NombreUsuario,
-                NombreCompleto = usuario.NombreCompleto,
-                Rol = usuario.Rol,
-                Activo = usuario.Activo
-            }
+            Usuario = usuarioDto
         });
     }
 
@@ -113,6 +123,14 @@ public sealed class AuthController : ControllerBase
             return Unauthorized(new { mensaje = "La cuenta no existe o ha sido desactivada." });
         }
 
+        if (string.Equals(usuario.Rol, "Analista", StringComparison.Ordinal))
+        {
+            var scope = await _analistaScope.ObtenerAlcanceAsync(usuario.Id);
+            usuario.CategoriasPermitidasIds = scope.CategoriasPermitidasIds;
+            usuario.FechaInicioPermitida = scope.FechaInicioPermitida;
+            usuario.FechaFinPermitida = scope.FechaFinPermitida;
+        }
+
         return Ok(usuario);
     }
 
@@ -127,9 +145,9 @@ public sealed class AuthController : ControllerBase
             return Unauthorized(new { mensaje = "Token inválido." });
         }
 
-        if (string.Equals(request.PasswordActual, request.PasswordNueva, StringComparison.Ordinal))
+        if (System.Text.Encoding.UTF8.GetByteCount(request.PasswordNueva) > 72)
         {
-            return BadRequest(new { mensaje = "La nueva contraseña debe ser diferente a la actual." });
+            return BadRequest(new { mensaje = "La nueva contraseña no puede exceder 72 bytes UTF-8." });
         }
 
         const string selectSql = """
@@ -154,6 +172,9 @@ public sealed class AuthController : ControllerBase
             return BadRequest(new { mensaje = "La contraseña actual es incorrecta." });
         }
 
+        if (BCrypt.Net.BCrypt.Verify(request.PasswordNueva, usuario.PasswordHash))
+            return BadRequest(new { mensaje = "La nueva contraseña debe ser diferente a la actual." });
+
         var nuevoHash = BCrypt.Net.BCrypt.HashPassword(request.PasswordNueva);
         const string updateSql = """
             UPDATE usuarios
@@ -163,6 +184,7 @@ public sealed class AuthController : ControllerBase
             RETURNING token_version;
             """;
 
+        using var authLock = await UserCacheGate.Auth.EnterAsync(userId);
         var nuevaVersion = await conn.ExecuteScalarAsync<int>(updateSql, new
         {
             Id = userId,

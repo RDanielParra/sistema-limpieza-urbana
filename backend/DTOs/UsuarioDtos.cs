@@ -20,6 +20,10 @@ public sealed class CrearUsuarioRequest
 
     [Required(ErrorMessage = "El rol es obligatorio.")]
     public string Rol { get; set; } = string.Empty;
+
+    public int[]? CategoriasPermitidasIds { get; set; }
+    public DateOnly? FechaInicioPermitida { get; set; }
+    public DateOnly? FechaFinPermitida { get; set; }
 }
 
 public sealed class EditarUsuarioRequest
@@ -37,6 +41,10 @@ public sealed class EditarUsuarioRequest
     public string Rol { get; set; } = string.Empty;
 
     public string? Password { get; set; }
+
+    public int[]? CategoriasPermitidasIds { get; set; }
+    public DateOnly? FechaInicioPermitida { get; set; }
+    public DateOnly? FechaFinPermitida { get; set; }
 }
 
 public sealed class ActualizarEstadoUsuarioRequest

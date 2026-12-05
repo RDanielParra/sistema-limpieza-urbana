@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using LimpiezaUrbana.API.DTOs;
 using LimpiezaUrbana.API.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -8,20 +9,24 @@ namespace LimpiezaUrbana.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "Coordinador,Desarrollador")]
+[Authorize(Roles = "Analista,Coordinador,Jefatura,Desarrollador")]
 public sealed class EstadisticasController : ControllerBase
 {
     private const int MaxLongitudTexto = 150;
     private const string ExcelContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
     private readonly IEstadisticasService _estadisticasService;
     private readonly IEstadisticasExcelService _excelService;
+    private readonly IAnalistaScopeService _analistaScope;
 
     public EstadisticasController(
         IEstadisticasService estadisticasService,
-        IEstadisticasExcelService excelService)
+        IEstadisticasExcelService excelService,
+        IAnalistaScopeService analistaScope)
     {
         _estadisticasService = estadisticasService;
         _excelService = excelService;
+        _analistaScope = analistaScope;
     }
 
     [HttpGet]
@@ -37,6 +42,12 @@ public sealed class EstadisticasController : ControllerBase
             return BadRequest(new { mensaje = "La 'fechaInicio' no puede ser mayor que 'fechaFin'." });
         }
 
+        var tieneDatosPosibles = await AplicarRestriccionesSiAnalistaAsync(filtro);
+        if (!tieneDatosPosibles)
+        {
+            return Ok(new EstadisticasResponse());
+        }
+
         var resultado = await _estadisticasService.ObtenerEstadisticasAsync(filtro);
         return Ok(resultado);
     }
@@ -45,6 +56,14 @@ public sealed class EstadisticasController : ControllerBase
     public async Task<ActionResult<IEnumerable<CategoriaCatalogoDto>>> ObtenerCategorias()
     {
         var categorias = await _estadisticasService.ObtenerCategoriasAsync();
+
+        var scope = await ObtenerAlcanceSiAnalistaAsync();
+        if (scope?.CategoriasPermitidasIds is { Length: > 0 } permitidas)
+        {
+            var set = permitidas.ToHashSet();
+            categorias = categorias.Where(c => set.Contains(c.Id)).ToList();
+        }
+
         return Ok(categorias);
     }
 
@@ -54,76 +73,30 @@ public sealed class EstadisticasController : ControllerBase
         [FromQuery] int limite = 50,
         [FromQuery] int offset = 0)
     {
-        if (filtro.Mes is < 1 or > 12)
+        var errorValidacion = ValidarFiltroRegistros(filtro);
+        if (errorValidacion is not null)
         {
-            return BadRequest(new { mensaje = "El parámetro 'mes' debe estar entre 1 y 12." });
-        }
-
-        if (filtro.FechaInicio.HasValue && filtro.FechaFin.HasValue && filtro.FechaInicio > filtro.FechaFin)
-        {
-            return BadRequest(new { mensaje = "La 'fechaInicio' no puede ser mayor que 'fechaFin'." });
-        }
-
-        if (filtro.NoCuadrilla.HasValue && filtro.NoCuadrilla.Value <= 0)
-        {
-            return BadRequest(new { mensaje = "El parámetro 'noCuadrilla' debe ser mayor o igual a 1." });
-        }
-
-        if (!string.IsNullOrWhiteSpace(filtro.Texto))
-        {
-            filtro.Texto = filtro.Texto.Trim();
-            if (filtro.Texto.Length > MaxLongitudTexto)
-            {
-                return BadRequest(new { mensaje = $"El parámetro 'texto' no puede exceder {MaxLongitudTexto} caracteres." });
-            }
-        }
-        else
-        {
-            filtro.Texto = null;
+            return BadRequest(new { mensaje = errorValidacion });
         }
 
         limite = Math.Clamp(limite, 1, 100);
         offset = Math.Max(0, offset);
 
+        var tieneDatosPosibles = await AplicarRestriccionesSiAnalistaAsync(filtro);
+        if (!tieneDatosPosibles)
+        {
+            return Ok(new RegistrosPaginadosResponse
+            {
+                Items = new List<RegistroOperativoConsultaDto>(),
+                Total = 0,
+                Limite = limite,
+                Offset = offset,
+                Totales = new TotalesAcumuladosDto()
+            });
+        }
+
         var resultado = await _estadisticasService.ListarRegistrosAsync(filtro, limite, offset);
         return Ok(resultado);
-    }
-
-    [HttpGet("exportar")]
-    [EnableRateLimiting("reportes")]
-    public async Task<IActionResult> ExportarCsv([FromQuery] EstadisticasRegistrosQuery filtro)
-    {
-        if (filtro.Mes is < 1 or > 12)
-        {
-            return BadRequest(new { mensaje = "El parámetro 'mes' debe estar entre 1 y 12." });
-        }
-
-        if (filtro.FechaInicio.HasValue && filtro.FechaFin.HasValue && filtro.FechaInicio > filtro.FechaFin)
-        {
-            return BadRequest(new { mensaje = "La 'fechaInicio' no puede ser mayor que 'fechaFin'." });
-        }
-
-        if (filtro.NoCuadrilla.HasValue && filtro.NoCuadrilla.Value <= 0)
-        {
-            return BadRequest(new { mensaje = "El parámetro 'noCuadrilla' debe ser mayor o igual a 1." });
-        }
-
-        if (!string.IsNullOrWhiteSpace(filtro.Texto))
-        {
-            filtro.Texto = filtro.Texto.Trim();
-            if (filtro.Texto.Length > MaxLongitudTexto)
-            {
-                return BadRequest(new { mensaje = $"El parámetro 'texto' no puede exceder {MaxLongitudTexto} caracteres." });
-            }
-        }
-        else
-        {
-            filtro.Texto = null;
-        }
-
-        var csvBytes = await _estadisticasService.ExportarRegistrosCsvAsync(filtro);
-        var sufijo = ConstruirSufijoArchivo(filtro);
-        return File(csvBytes, "text/csv; charset=utf-8", $"limpieza_urbana_{sufijo}.csv");
     }
 
     [HttpGet("exportar/excel")]
@@ -140,6 +113,12 @@ public sealed class EstadisticasController : ControllerBase
         if (filtro.FechaInicio.HasValue && filtro.FechaFin.HasValue && filtro.FechaInicio > filtro.FechaFin)
         {
             return BadRequest(new { mensaje = "La 'fechaInicio' no puede ser mayor que 'fechaFin'." });
+        }
+
+        var tieneDatosPosibles = await AplicarRestriccionesSiAnalistaAsync(filtro);
+        if (!tieneDatosPosibles)
+        {
+            filtro.CategoriaIds = [-1];
         }
 
         var bytes = await _excelService.GenerarExcelResumenAsync(filtro, metrica);
@@ -162,6 +141,16 @@ public sealed class EstadisticasController : ControllerBase
             return BadRequest(new { mensaje = "La 'fechaInicio' no puede ser mayor que 'fechaFin'." });
         }
 
+        if (!await AplicarRestriccionesSiAnalistaAsync(request.FiltroA))
+        {
+            request.FiltroA.CategoriaIds = [-1];
+        }
+
+        if (!await AplicarRestriccionesSiAnalistaAsync(request.FiltroB))
+        {
+            request.FiltroB.CategoriaIds = [-1];
+        }
+
         var bytes = await _excelService.GenerarExcelComparativaAsync(request);
         var sufijo = $"{ConstruirSufijoArchivo(request.FiltroA)}_vs_{ConstruirSufijoArchivo(request.FiltroB)}";
         return File(bytes, ExcelContentType, $"comparativa_limpieza_{sufijo}.xlsx");
@@ -171,37 +160,66 @@ public sealed class EstadisticasController : ControllerBase
     [EnableRateLimiting("reportes")]
     public async Task<IActionResult> ExportarBuscadorExcel([FromQuery] EstadisticasRegistrosQuery filtro)
     {
-        if (filtro.Mes is < 1 or > 12)
+        var errorValidacion = ValidarFiltroRegistros(filtro);
+        if (errorValidacion is not null)
         {
-            return BadRequest(new { mensaje = "El parámetro 'mes' debe estar entre 1 y 12." });
+            return BadRequest(new { mensaje = errorValidacion });
         }
+
+        if (!await AplicarRestriccionesSiAnalistaAsync(filtro))
+        {
+            filtro.CategoriaIds = [-1];
+        }
+
+        var bytes = await _excelService.GenerarExcelBuscadorAsync(filtro);
+        var sufijo = ConstruirSufijoArchivo(filtro);
+        return File(bytes, ExcelContentType, $"busqueda_limpieza_{sufijo}.xlsx");
+    }
+
+    private async Task<AnalistaScope?> ObtenerAlcanceSiAnalistaAsync()
+    {
+        if (!User.IsInRole("Analista"))
+            return null;
+
+        var idClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(idClaim, out var userId))
+            return null;
+
+        return await _analistaScope.ObtenerAlcanceAsync(userId);
+    }
+
+    private async Task<bool> AplicarRestriccionesSiAnalistaAsync(EstadisticasFiltroQuery filtro)
+    {
+        var scope = await ObtenerAlcanceSiAnalistaAsync();
+        if (scope is null || !scope.TieneRestricciones)
+            return true;
+
+        return AnalistaScopeService.AplicarRestriccionesFiltro(filtro, scope);
+    }
+
+    private static string? ValidarFiltroRegistros(EstadisticasRegistrosQuery filtro)
+    {
+        if (filtro.Mes is < 1 or > 12)
+            return "El parámetro 'mes' debe estar entre 1 y 12.";
 
         if (filtro.FechaInicio.HasValue && filtro.FechaFin.HasValue && filtro.FechaInicio > filtro.FechaFin)
-        {
-            return BadRequest(new { mensaje = "La 'fechaInicio' no puede ser mayor que 'fechaFin'." });
-        }
+            return "La 'fechaInicio' no puede ser mayor que 'fechaFin'.";
 
         if (filtro.NoCuadrilla.HasValue && filtro.NoCuadrilla.Value <= 0)
-        {
-            return BadRequest(new { mensaje = "El parámetro 'noCuadrilla' debe ser mayor o igual a 1." });
-        }
+            return "El parámetro 'noCuadrilla' debe ser mayor o igual a 1.";
 
         if (!string.IsNullOrWhiteSpace(filtro.Texto))
         {
             filtro.Texto = filtro.Texto.Trim();
             if (filtro.Texto.Length > MaxLongitudTexto)
-            {
-                return BadRequest(new { mensaje = $"El parámetro 'texto' no puede exceder {MaxLongitudTexto} caracteres." });
-            }
+                return $"El parámetro 'texto' no puede exceder {MaxLongitudTexto} caracteres.";
         }
         else
         {
             filtro.Texto = null;
         }
 
-        var bytes = await _excelService.GenerarExcelBuscadorAsync(filtro);
-        var sufijo = ConstruirSufijoArchivo(filtro);
-        return File(bytes, ExcelContentType, $"busqueda_limpieza_{sufijo}.xlsx");
+        return null;
     }
 
     private static string ConstruirSufijoArchivo(EstadisticasFiltroQuery filtro)

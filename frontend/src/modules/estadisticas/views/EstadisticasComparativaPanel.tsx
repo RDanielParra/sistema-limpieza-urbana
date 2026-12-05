@@ -5,6 +5,7 @@ import {
   CalendarRange,
   FileSpreadsheet,
   GitCompareArrows,
+  ImageDown,
   Layers,
   Loader2,
   Minus,
@@ -42,8 +43,12 @@ import {
   type MetricaEstadistica,
   type TipoComparativa,
 } from '../models/estadisticas.model'
-import { getChartThemeColors } from './chartTheme'
 import { estadisticasService } from '../services/estadisticas.service'
+import {
+  downloadCanvasAsPng,
+  renderComparativaCanvas,
+} from '../utils/chartImageExport'
+import { getChartThemeColors } from './chartTheme'
 import { EstadisticasDatePicker } from './EstadisticasDatePicker'
 
 const DIAS_SEMANA_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'] as const
@@ -287,7 +292,58 @@ export function EstadisticasComparativaPanel() {
 
   const selectedCatIds = state.filtros.categoriaIds ?? []
   const [isExportingExcel, setIsExportingExcel] = useState(false)
+  const [isExportingPng, setIsExportingPng] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
+
+  const handleExportComparativaPng = async () => {
+    if (!periodoA || !periodoB || !resultadoA || !resultadoB) return
+    setExportError(null)
+    setIsExportingPng(true)
+    try {
+      const valA = resultadoA.totales[state.metricaActiva]
+      const valB = resultadoB.totales[state.metricaActiva]
+      const diff = valA - valB
+      const pct = valB > 0 ? (diff / valB) * 100 : null
+      const pctText =
+        pct !== null
+          ? ` (${diff >= 0 ? '+' : ''}${formatNumberEs(pct, 1)}%)`
+          : ''
+
+      const caption = `Comparando ${periodoA.label} (${formatMetricaValue(valA, state.metricaActiva)}) contra ${periodoB.label} (${formatMetricaValue(valB, state.metricaActiva)}): diferencia de ${diff >= 0 ? '+' : ''}${formatMetricaValue(diff, state.metricaActiva)}${pctText}.`
+
+      const sourceRows =
+        subPeriodRows.length > 0 ? subPeriodRows : categoriaCompareRows.slice(0, 8)
+      const items = sourceRows.map((row) => ({
+        label: row.label,
+        valueA: row.periodoA,
+        valueB: row.periodoB,
+      }))
+
+      const canvas = await renderComparativaCanvas(
+        items,
+        periodoA.label,
+        periodoB.label,
+        metricaConfig.unit,
+        {
+          title: `Comparativa · ${metricaConfig.label}`,
+          subtitle: `${periodoA.label} vs ${periodoB.label}`,
+          description: caption,
+        },
+      )
+      await downloadCanvasAsPng(
+        canvas,
+        `comparativa_${state.metricaActiva}.png`,
+      )
+    } catch (err: unknown) {
+      setExportError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo generar la imagen de la comparativa.',
+      )
+    } finally {
+      setIsExportingPng(false)
+    }
+  }
 
   const handleExportComparativaExcel = async () => {
     if (!periodoA || !periodoB) return
@@ -355,6 +411,29 @@ export function EstadisticasComparativaPanel() {
               <span>
                 {isExportingExcel ? 'Generando Excel...' : 'Exportar Excel'}
               </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={
+                isLoading ||
+                isExportingPng ||
+                !hasAvailableData ||
+                !periodoA ||
+                !periodoB ||
+                !resultadoA ||
+                !resultadoB
+              }
+              onClick={() => void handleExportComparativaPng()}
+              title="Descargar gráfica comparativa como imagen PNG con descripción lista para compartir"
+              className="no-print inline-flex items-center justify-center gap-1.5 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated hover:border-dorado-500 text-gris-800 dark:text-dark-text hover:text-guindo-900 dark:hover:text-dorado-300 px-3 py-2 sm:py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            >
+              {isExportingPng ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <ImageDown className="h-3.5 w-3.5" />
+              )}
+              <span>{isExportingPng ? 'Imagen...' : 'Imagen PNG'}</span>
             </button>
 
             <div
