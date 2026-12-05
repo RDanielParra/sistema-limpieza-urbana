@@ -137,7 +137,6 @@ public sealed class ReportesPersistenceService : IReportesPersistenceService
 
             if (cargaExistente is not null && !request.ReemplazarExistente)
             {
-                tx.Rollback();
                 throw new CargaMensualDuplicadaException(mesFinal, anioFinal, cargaExistente);
             }
 
@@ -608,23 +607,84 @@ public sealed class ReportesPersistenceService : IReportesPersistenceService
     public async Task<EliminarCargaResponse?> AprobarSolicitudEliminacionAsync(int solicitudId, int desarrolladorId)
     {
         using var conn = _db.CreateConnection();
-        var solicitud = await conn.QueryFirstOrDefaultAsync<(int CargaId, string Estado)?>(
-            "SELECT carga_id, estado FROM solicitudes_eliminacion_carga WHERE id = @Id LIMIT 1;",
-            new { Id = solicitudId });
+        conn.Open();
+        using var tx = conn.BeginTransaction();
 
-        if (!solicitud.HasValue)
-            return null;
-
-        if (!string.Equals(solicitud.Value.Estado, "Pendiente", StringComparison.Ordinal))
+        try
         {
-            throw new SolicitudEliminacionConflictException("Esta solicitud ya fue atendida anteriormente.");
+            // Bloquear fila de la solicitud dentro de la misma transacción para serializar con Rechazar
+            var solicitud = await conn.QueryFirstOrDefaultAsync<(int CargaId, string Estado)?>(
+                "SELECT carga_id, estado FROM solicitudes_eliminacion_carga WHERE id = @Id FOR UPDATE;",
+                new { Id = solicitudId },
+                tx);
+
+            if (!solicitud.HasValue)
+            {
+                tx.Rollback();
+                return null;
+            }
+
+            if (!string.Equals(solicitud.Value.Estado, "Pendiente", StringComparison.Ordinal))
+            {
+                throw new SolicitudEliminacionConflictException("Esta solicitud ya fue atendida anteriormente.");
+            }
+
+            const string fetchSql = """
+                SELECT
+                    cm.id,
+                    cm.mes,
+                    cm.anio,
+                    cm.nombre_archivo,
+                    COUNT(ro.id)::BIGINT AS total_registros
+                FROM cargas_mensuales cm
+                LEFT JOIN registros_operativos ro ON ro.carga_id = cm.id
+                WHERE cm.id = @CargaId
+                GROUP BY cm.id, cm.mes, cm.anio, cm.nombre_archivo;
+                """;
+
+            var existente = await conn.QuerySingleOrDefaultAsync<CargaEliminarRow>(
+                fetchSql,
+                new { CargaId = solicitud.Value.CargaId },
+                tx);
+
+            if (existente is null)
+            {
+                tx.Rollback();
+                return null;
+            }
+
+            await conn.ExecuteAsync(
+                "SELECT pg_advisory_xact_lock(@LockKey);",
+                new { LockKey = (existente.Anio * 100) + existente.Mes },
+                tx);
+
+            await conn.ExecuteAsync(
+                "DELETE FROM cargas_mensuales WHERE id = @CargaId;",
+                new { CargaId = existente.Id },
+                tx);
+
+            tx.Commit();
+            _cache.InvalidateAll();
+
+            _logger.LogWarning(
+                "Desarrollador #{DesarrolladorId} aprobó solicitud #{SolicitudId} y eliminó carga #{CargaId} ({Mes:D2}/{Anio}, '{Archivo}', {Registros} registros)",
+                desarrolladorId, solicitudId, existente.Id, existente.Mes, existente.Anio, existente.NombreArchivo, existente.TotalRegistros);
+
+            return new EliminarCargaResponse
+            {
+                Id = existente.Id,
+                Mes = existente.Mes,
+                Anio = existente.Anio,
+                NombreArchivo = existente.NombreArchivo,
+                RegistrosEliminados = existente.TotalRegistros,
+                Mensaje = $"Solicitud aprobada: carga #{existente.Id} ({existente.Mes:D2}/{existente.Anio}) y sus {existente.TotalRegistros} registros fueron eliminados."
+            };
         }
-
-        _logger.LogWarning(
-            "Desarrollador #{DesarrolladorId} aprobó solicitud de eliminación #{SolicitudId} (carga #{CargaId})",
-            desarrolladorId, solicitudId, solicitud.Value.CargaId);
-
-        return await EliminarCargaAsync(solicitud.Value.CargaId, desarrolladorId);
+        catch
+        {
+            tx.Rollback();
+            throw;
+        }
     }
 
     public async Task<SolicitudEliminacionCargaDto?> RechazarSolicitudEliminacionAsync(
