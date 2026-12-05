@@ -651,7 +651,6 @@ export function CargasAdminView() {
       {pendingRequest && isCapturador && (
         <SolicitarEliminacionModal
           carga={pendingRequest}
-          error={state.error}
           isSubmitting={state.submittingSolicitudCargaId === pendingRequest.id}
           error={state.error}
           onConfirm={handleConfirmRequest}

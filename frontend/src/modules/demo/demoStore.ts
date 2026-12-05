@@ -675,9 +675,6 @@ async function handleDemoRequest<T>(
     }
     const body = options.body as { motivo?: string }
     const activeUser = getCurrentDemoUser()
-    if (demoSolicitudes.some((s) => s.cargaId === carga.id && s.estado === 'Pendiente')) {
-      throw new HttpError('La carga ya tiene una solicitud pendiente.', { status: 409 })
-    }
     const created: SolicitudEliminacionCargaDto = {
       id: nextDemoSolicitudId++,
       cargaId: carga.id,

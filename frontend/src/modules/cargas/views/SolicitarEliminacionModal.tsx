@@ -10,7 +10,6 @@ const FOCUSABLE_SELECTOR =
 
 interface SolicitarEliminacionModalProps {
   carga: CargaMensualAdminDto
-  error: string | null
   isSubmitting: boolean
   error?: string | null
   onConfirm: (motivo: string) => Promise<void>
@@ -19,7 +18,6 @@ interface SolicitarEliminacionModalProps {
 
 export function SolicitarEliminacionModal({
   carga,
-  error,
   isSubmitting,
   error = null,
   onConfirm,
@@ -41,7 +39,6 @@ export function SolicitarEliminacionModal({
     }
   }, [])
 
-  const dialogRef = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !isSubmitting) {
@@ -70,7 +67,9 @@ export function SolicitarEliminacionModal({
         }
       }
     }
-  }, [])
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isSubmitting, onClose])
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -86,12 +85,11 @@ export function SolicitarEliminacionModal({
   }
 
   return (
-    <dialog
-      ref={dialogRef}
-      onCancel={(event) => { event.preventDefault(); if (!isSubmitting) onClose() }}
+    <div
+      role="dialog"
       aria-modal="true"
       aria-labelledby="solicitar-elim-title"
-      className="fixed inset-0 m-0 h-full w-full max-h-none max-w-none z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isSubmitting) onClose()
       }}
@@ -130,7 +128,6 @@ export function SolicitarEliminacionModal({
           </button>
         </div>
 
-        {error && <p role="alert" className="px-5 pt-4 text-sm">{error}</p>}
         <form onSubmit={(e) => void handleSubmit(e)} className="p-5 space-y-4">
           {error && (
             <div
@@ -206,6 +203,6 @@ export function SolicitarEliminacionModal({
           </div>
         </form>
       </div>
-    </dialog>
+    </div>
   )
 }
