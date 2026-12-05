@@ -401,7 +401,8 @@ public sealed class EstadisticasExcelService : IEstadisticasExcelService
             ResolverMetrica("kg"),
             ResolverMetrica("m3"),
             ResolverMetrica("ml"),
-            ResolverMetrica("m2")
+            ResolverMetrica("m2"),
+            ResolverMetrica("totalregistros")
         };
 
         var compChartRow = 3;

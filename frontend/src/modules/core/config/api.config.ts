@@ -22,9 +22,11 @@ export const RENDER_COLD_START_HINT_MS = 5_000
 export const DEFAULT_KG_PER_M3 = 1650 / 14
 
 export const API_ENDPOINTS = {
+  HEALTH: '/health',
   AUTH: {
     LOGIN: '/auth/login',
     ME: '/auth/me',
+    PASSWORD: '/auth/password',
   },
   USUARIOS: {
     BASE: '/usuarios',
@@ -36,12 +38,18 @@ export const API_ENDPOINTS = {
     CONFIRMAR: '/reportes/confirmar',
     CARGAS: '/reportes/cargas',
     CARGA_BY_ID: (id: number) => `/reportes/cargas/${id}`,
+    SOLICITAR_ELIMINACION: (cargaId: number) =>
+      `/reportes/cargas/${cargaId}/solicitar-eliminacion`,
+    SOLICITUDES_ELIMINACION: '/reportes/solicitudes-eliminacion',
+    APROBAR_SOLICITUD: (solicitudId: number) =>
+      `/reportes/solicitudes-eliminacion/${solicitudId}/aprobar`,
+    RECHAZAR_SOLICITUD: (solicitudId: number) =>
+      `/reportes/solicitudes-eliminacion/${solicitudId}/rechazar`,
   },
   ESTADISTICAS: {
     BASE: '/estadisticas',
     CATEGORIAS: '/estadisticas/categorias',
     REGISTROS: '/estadisticas/registros',
-    EXPORTAR: '/estadisticas/exportar',
     EXPORTAR_EXCEL: '/estadisticas/exportar/excel',
     EXPORTAR_COMPARATIVA_EXCEL: '/estadisticas/exportar/comparativa-excel',
     EXPORTAR_BUSCADOR_EXCEL: '/estadisticas/exportar/buscador-excel',
