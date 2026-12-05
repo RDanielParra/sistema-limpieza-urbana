@@ -1,6 +1,8 @@
 export const USER_ROLES = {
   DESARROLLADOR: 'Desarrollador',
+  JEFATURA: 'Jefatura',
   COORDINADOR: 'Coordinador',
+  ANALISTA: 'Analista',
   CAPTURADOR: 'Capturador',
 } as const
 
@@ -21,6 +23,9 @@ export interface Usuario {
   nombreCompleto: string
   rol: UserRole
   activo: boolean
+  categoriasPermitidasIds?: number[] | null
+  fechaInicioPermitida?: string | null
+  fechaFinPermitida?: string | null
 }
 
 export interface LoginCredentials {
@@ -73,7 +78,7 @@ export const MODULE_ROUTES: readonly ModuleRouteConfig[] = [
     key: MODULE_KEYS.CARGAS,
     path: '/cargas',
     label: 'Cargas Mensuales',
-    description: 'Consulta el historial de archivos subidos y elimina cargas mensuales erróneas.',
+    description: 'Consulta de cargas recientes, solicitudes de eliminación y mantenimiento.',
     allowedRoles: [USER_ROLES.DESARROLLADOR, USER_ROLES.CAPTURADOR],
   },
   {
@@ -81,13 +86,18 @@ export const MODULE_ROUTES: readonly ModuleRouteConfig[] = [
     path: '/estadisticas',
     label: 'Estadísticas',
     description: 'Análisis de recorridos diarios, CIGA, oficios e indicadores operativos.',
-    allowedRoles: [USER_ROLES.DESARROLLADOR, USER_ROLES.COORDINADOR],
+    allowedRoles: [
+      USER_ROLES.DESARROLLADOR,
+      USER_ROLES.JEFATURA,
+      USER_ROLES.COORDINADOR,
+      USER_ROLES.ANALISTA,
+    ],
   },
   {
     key: MODULE_KEYS.USUARIOS,
     path: '/usuarios',
     label: 'Usuarios',
-    description: 'Administración de cuentas, roles y estados de acceso al sistema.',
+    description: 'Administración de cuentas, roles, alcances y estados de acceso.',
     allowedRoles: [USER_ROLES.DESARROLLADOR],
   },
 ] as const
@@ -99,16 +109,20 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly ModuleKey[]> = {
     MODULE_KEYS.ESTADISTICAS,
     MODULE_KEYS.USUARIOS,
   ],
+  [USER_ROLES.JEFATURA]: [MODULE_KEYS.ESTADISTICAS],
   [USER_ROLES.COORDINADOR]: [MODULE_KEYS.ESTADISTICAS],
+  [USER_ROLES.ANALISTA]: [MODULE_KEYS.ESTADISTICAS],
   [USER_ROLES.CAPTURADOR]: [MODULE_KEYS.REPORTES, MODULE_KEYS.CARGAS],
 }
 
 export const DEFAULT_ROUTE_BY_ROLE: Record<UserRole, string> = {
   [USER_ROLES.DESARROLLADOR]: '/reportes',
+  [USER_ROLES.JEFATURA]: '/estadisticas',
   [USER_ROLES.COORDINADOR]: '/estadisticas',
+  [USER_ROLES.ANALISTA]: '/estadisticas',
   [USER_ROLES.CAPTURADOR]: '/reportes',
 }
 
 export function canRoleAccessModule(rol: UserRole, moduleKey: ModuleKey): boolean {
-  return ROLE_PERMISSIONS[rol].includes(moduleKey)
+  return ROLE_PERMISSIONS[rol]?.includes(moduleKey) ?? false
 }

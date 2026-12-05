@@ -67,13 +67,13 @@ export function EstadisticasFiltersBar() {
     clearTemporalFilter,
   } = useEstadisticasFilterForm()
 
-  const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false)
+  const [isAdvancedOpen, setIsAdvancedOpen] = useState(false)
 
   const {
     containerRef: temporalTabsRef,
     registerItem: registerTemporalTab,
     metrics: temporalIndicator,
-  } = useSlidingIndicator<FiltroTemporalModo>(temporalMode)
+  } = useSlidingIndicator<FiltroTemporalModo>(temporalMode, String(isAdvancedOpen))
 
   const isBusy = isPending || state.isLoadingDashboard
 
@@ -146,36 +146,38 @@ export function EstadisticasFiltersBar() {
             </div>
             <div className="min-w-0">
               <h2 className="text-xs sm:text-sm font-bold text-gris-900 dark:text-dark-text flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                <span className="sm:hidden">Periodo y filtros</span>
-                <span className="hidden sm:inline">Buscar por periodo y categoría</span>
+                <span>¿Qué periodo quieres ver?</span>
                 {activeFiltersCount > 0 ? (
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-guindo-900 dark:bg-guindo-700 text-blanco tabular-nums">
                     {activeFiltersCount} filtro{activeFiltersCount > 1 ? 's' : ''}
                   </span>
                 ) : (
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gris-100 dark:bg-dark-elevated text-gris-700 dark:text-dark-muted border border-gris-300 dark:border-dark-border">
-                    Histórico
+                    Todo el historial
                   </span>
                 )}
               </h2>
               <p className="hidden sm:block text-[11px] text-gris-500 dark:text-dark-muted">
-                Solo se muestran días, semanas, meses y años que cuentan con registros cargados.
+                Elige un acceso rápido en 1 clic o abre el selector para elegir cualquier mes, año o fechas exactas.
               </p>
             </div>
           </div>
 
           <button
             type="button"
-            onClick={() => setIsMobileFiltersOpen((prev) => !prev)}
-            aria-expanded={isMobileFiltersOpen}
-            className={`sm:hidden inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer shrink-0 ${
-              isMobileFiltersOpen
+            onClick={() => setIsAdvancedOpen((prev) => !prev)}
+            aria-expanded={isAdvancedOpen}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+              isAdvancedOpen
                 ? 'border-guindo-900/50 dark:border-dorado-400/60 bg-guindo-50 dark:bg-guindo-950/60 text-guindo-900 dark:text-dorado-300'
-                : 'border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated text-gris-800 dark:text-dark-text'
+                : 'border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated text-gris-800 dark:text-dark-text hover:border-dorado-500'
             }`}
           >
-            <span>{isMobileFiltersOpen ? 'Ocultar' : 'Filtrar'}</span>
-            {isMobileFiltersOpen ? (
+            <CalendarRange className="h-3.5 w-3.5" />
+            <span>
+              {isAdvancedOpen ? 'Ocultar calendario' : 'Elegir otro mes o fechas'}
+            </span>
+            {isAdvancedOpen ? (
               <ChevronUp className="h-3.5 w-3.5" />
             ) : (
               <ChevronDown className="h-3.5 w-3.5" />
@@ -183,13 +185,12 @@ export function EstadisticasFiltersBar() {
           </button>
         </div>
 
+        {isAdvancedOpen && (
         <div
           ref={temporalTabsRef}
           role="tablist"
           aria-label="Modo de búsqueda temporal"
-          className={`${
-            isMobileFiltersOpen ? 'flex' : 'hidden sm:inline-flex'
-          } relative w-full sm:w-auto rounded-xl bg-gris-100 dark:bg-dark-elevated p-1 border border-gris-300 dark:border-dark-border`}
+          className="flex relative w-full sm:w-auto rounded-xl bg-gris-100 dark:bg-dark-elevated p-1 border border-gris-300 dark:border-dark-border"
         >
           {temporalIndicator.visible && (
             <span
@@ -232,6 +233,7 @@ export function EstadisticasFiltersBar() {
             )
           })}
         </div>
+        )}
       </div>
 
       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap sm:overflow-visible">
@@ -267,7 +269,7 @@ export function EstadisticasFiltersBar() {
 
       <form
         action={formAction}
-        className={isMobileFiltersOpen ? 'space-y-3.5 sm:space-y-4' : 'space-y-3 sm:space-y-4'}
+        className="space-y-3 sm:space-y-3.5"
         noValidate
       >
         <input type="hidden" name="temporalMode" value={temporalMode} />
@@ -286,13 +288,8 @@ export function EstadisticasFiltersBar() {
           />
         ))}
 
-        <div
-          className={
-            isMobileFiltersOpen
-              ? 'space-y-3.5 animate-slu-panel-in'
-              : 'hidden sm:block sm:space-y-4'
-          }
-        >
+        {isAdvancedOpen && (
+        <div className="space-y-3.5 animate-slu-panel-in">
 
         {temporalMode === 'mes' && (
           <div
@@ -561,6 +558,8 @@ export function EstadisticasFiltersBar() {
             )}
           </div>
         )}
+        </div>
+        )}
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3 pt-1">
           <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap sm:overflow-visible">
@@ -609,7 +608,6 @@ export function EstadisticasFiltersBar() {
               <span>Limpiar filtros</span>
             </button>
           )}
-        </div>
         </div>
 
         {(activePeriodChip || (state.filtros.categoriaIds?.length ?? 0) > 0) && (

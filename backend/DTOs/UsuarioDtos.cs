@@ -14,11 +14,16 @@ public sealed class CrearUsuarioRequest
     public string Username { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "La contraseña es obligatoria.")]
-    [MinLength(6, ErrorMessage = "La contraseña debe tener al menos 6 caracteres.")]
+    [MinLength(8, ErrorMessage = "La contraseña debe tener al menos 8 caracteres.")]
+    [MaxLength(128, ErrorMessage = "La contraseña no puede exceder 128 caracteres.")]
     public string Password { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "El rol es obligatorio.")]
     public string Rol { get; set; } = string.Empty;
+
+    public int[]? CategoriasPermitidasIds { get; set; }
+    public DateOnly? FechaInicioPermitida { get; set; }
+    public DateOnly? FechaFinPermitida { get; set; }
 }
 
 public sealed class EditarUsuarioRequest
@@ -36,6 +41,10 @@ public sealed class EditarUsuarioRequest
     public string Rol { get; set; } = string.Empty;
 
     public string? Password { get; set; }
+
+    public int[]? CategoriasPermitidasIds { get; set; }
+    public DateOnly? FechaInicioPermitida { get; set; }
+    public DateOnly? FechaFinPermitida { get; set; }
 }
 
 public sealed class ActualizarEstadoUsuarioRequest

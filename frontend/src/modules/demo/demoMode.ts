@@ -51,6 +51,19 @@ export const DEMO_PERSONAS: readonly DemoPersona[] = [
     },
   },
   {
+    role: USER_ROLES.JEFATURA,
+    shortLabel: 'Jefatura',
+    description:
+      'Vista completa de Estadísticas con todos los indicadores, comparativas y exportaciones.',
+    usuario: {
+      id: 904,
+      username: 'jefatura.demo',
+      nombreCompleto: 'Ing. Roberto Garza Salinas',
+      rol: USER_ROLES.JEFATURA,
+      activo: true,
+    },
+  },
+  {
     role: USER_ROLES.COORDINADOR,
     shortLabel: 'Coordinador',
     description:
@@ -64,10 +77,26 @@ export const DEMO_PERSONAS: readonly DemoPersona[] = [
     },
   },
   {
+    role: USER_ROLES.ANALISTA,
+    shortLabel: 'Analista',
+    description:
+      'Consulta y exportación restringida (demo: solo CIGA y OFICIO hasta Enero 2026).',
+    usuario: {
+      id: 905,
+      username: 'analista.demo',
+      nombreCompleto: 'Sofía Hernández Ríos',
+      rol: USER_ROLES.ANALISTA,
+      activo: true,
+      categoriasPermitidasIds: [2, 3],
+      fechaInicioPermitida: '2025-01-01',
+      fechaFinPermitida: '2026-01-31',
+    },
+  },
+  {
     role: USER_ROLES.CAPTURADOR,
     shortLabel: 'Capturador',
     description:
-      'Flujo operativo: subir archivo de Excel, editar filas detectadas y administrar cargas.',
+      'Flujo operativo: subir Excel, ver tus cargas recientes y solicitar eliminación con motivo.',
     usuario: {
       id: 903,
       username: 'captura.demo',

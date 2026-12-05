@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>bfcb3faf-c9a2-4a19-834a-6ba76a24f473</UserSecretsId>
     <AcceptNPOIOSMFLicense>true</AcceptNPOIOSMFLicense>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>

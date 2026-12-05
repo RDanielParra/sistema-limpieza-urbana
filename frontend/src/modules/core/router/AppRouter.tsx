@@ -43,7 +43,12 @@ export function AppRouter() {
             <Route
               element={
                 <ProtectedRoute
-                  allowedRoles={[USER_ROLES.DESARROLLADOR, USER_ROLES.COORDINADOR]}
+                  allowedRoles={[
+                    USER_ROLES.DESARROLLADOR,
+                    USER_ROLES.JEFATURA,
+                    USER_ROLES.COORDINADOR,
+                    USER_ROLES.ANALISTA,
+                  ]}
                 />
               }
             >

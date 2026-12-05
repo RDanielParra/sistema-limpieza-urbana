@@ -1,7 +1,10 @@
 import {
   AlertCircle,
+  AlertTriangle,
   Calendar,
+  Check,
   CheckCircle2,
+  Clock,
   Database,
   FileSpreadsheet,
   Layers,
@@ -9,6 +12,7 @@ import {
   RefreshCw,
   Scale,
   Search,
+  Send,
   Trash2,
   UploadCloud,
   User,
@@ -23,15 +27,22 @@ import {
   type CargaMensualAdminDto,
 } from '../models/carga.model'
 import { DeleteCargaModal } from './DeleteCargaModal'
+import { SolicitarEliminacionModal } from './SolicitarEliminacionModal'
 
 export function CargasAdminView() {
   const {
     state,
+    isDesarrollador,
+    isCapturador,
     availableYears,
     filteredCargas,
+    pendingSolicitudes,
     summary,
     loadCargas,
     deleteCarga,
+    solicitarEliminacion,
+    aprobarSolicitud,
+    rechazarSolicitud,
     setYearFilter,
     setSearchTerm,
     clearFeedback,
@@ -39,12 +50,22 @@ export function CargasAdminView() {
 
   const [pendingDelete, setPendingDelete] =
     useState<CargaMensualAdminDto | null>(null)
+  const [pendingRequest, setPendingRequest] =
+    useState<CargaMensualAdminDto | null>(null)
 
   const handleConfirmDelete = async () => {
     if (!pendingDelete) return
     const ok = await deleteCarga(pendingDelete)
     if (ok) {
       setPendingDelete(null)
+    }
+  }
+
+  const handleConfirmRequest = async (motivo: string) => {
+    if (!pendingRequest) return
+    const ok = await solicitarEliminacion(pendingRequest, motivo)
+    if (ok) {
+      setPendingRequest(null)
     }
   }
 
@@ -61,13 +82,19 @@ export function CargasAdminView() {
               </div>
               <div className="min-w-0">
                 <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.14em] sm:tracking-[0.16em] text-dorado-700 dark:text-dorado-300">
-                  Historial y mantenimiento de periodos
+                  {isCapturador
+                    ? 'Tus cargas recientes (últimos 30 días)'
+                    : 'Historial y mantenimiento de periodos'}
                 </span>
                 <h1 className="text-lg sm:text-2xl font-bold text-gris-900 dark:text-dark-text leading-tight">
-                  Administración de Cargas Mensuales
+                  {isCapturador
+                    ? 'Mis Cargas Mensuales Recientes'
+                    : 'Administración de Cargas Mensuales'}
                 </h1>
                 <p className="hidden sm:block text-xs sm:text-sm text-gris-500 dark:text-dark-muted mt-0.5">
-                  Revisa los archivos mensuales registrados, verifica totales cargados y elimina periodos erróneos sin entrar a la base de datos.
+                  {isCapturador
+                    ? 'Consulta únicamente los archivos que subiste en los últimos 30 días. Si cometiste un error, envía una solicitud de eliminación con motivo para revisión del Desarrollador.'
+                    : 'Revisa los archivos mensuales registrados, atiende solicitudes de eliminación de capturadores y elimina periodos erróneos sin entrar a la base de datos.'}
                 </p>
               </div>
             </div>
@@ -99,7 +126,7 @@ export function CargasAdminView() {
             <div className="rounded-xl bg-gris-100/80 dark:bg-dark-canvas/60 border border-gris-200 dark:border-dark-border px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <span className="block text-[10px] sm:text-[11px] font-medium text-gris-500 dark:text-dark-muted truncate">
-                  Cargas mensuales
+                  {isCapturador ? 'Mis cargas recientes' : 'Cargas mensuales'}
                 </span>
                 <span className="text-lg sm:text-xl font-bold tabular-nums text-gris-900 dark:text-dark-text">
                   {summary.totalCargas.toLocaleString('es-MX')}
@@ -123,13 +150,21 @@ export function CargasAdminView() {
             <div className="rounded-xl bg-gris-100/80 dark:bg-dark-canvas/60 border border-gris-200 dark:border-dark-border px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <span className="block text-[10px] sm:text-[11px] font-medium text-gris-500 dark:text-dark-muted truncate">
-                  Años cubiertos
+                  {summary.solicitudesPendientes > 0
+                    ? 'Solicitudes pendientes'
+                    : 'Años cubiertos'}
                 </span>
                 <span className="text-lg sm:text-xl font-bold tabular-nums text-gris-900 dark:text-dark-text">
-                  {summary.aniosCubiertos}
+                  {summary.solicitudesPendientes > 0
+                    ? summary.solicitudesPendientes
+                    : summary.aniosCubiertos}
                 </span>
               </div>
-              <Layers className="h-5 w-5 text-gris-500 dark:text-dark-muted/80 shrink-0" />
+              {summary.solicitudesPendientes > 0 ? (
+                <Clock className="h-5 w-5 text-dorado-700 dark:text-dorado-300 shrink-0" />
+              ) : (
+                <Layers className="h-5 w-5 text-gris-500 dark:text-dark-muted/80 shrink-0" />
+              )}
             </div>
 
             <div className="rounded-xl bg-guindo-50 dark:bg-guindo-900/35 border border-guindo-900/15 dark:border-guindo-700/60 px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2">
@@ -195,6 +230,76 @@ export function CargasAdminView() {
         </div>
       )}
 
+      {/* Panel de revisión de solicitudes pendientes (solo Desarrollador) */}
+      {isDesarrollador && pendingSolicitudes.length > 0 && (
+        <section className="rounded-2xl border border-dorado-500/50 bg-dorado-100/45 dark:bg-dorado-500/10 p-4 sm:p-5 space-y-3">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-4.5 w-4.5 text-dorado-700 dark:text-dorado-300 shrink-0" />
+            <h2 className="text-sm font-bold text-gris-900 dark:text-dark-text">
+              Solicitudes de eliminación pendientes ({pendingSolicitudes.length})
+            </h2>
+          </div>
+
+          <div className="space-y-2.5">
+            {pendingSolicitudes.map((sol) => {
+              const isBusy = state.resolvingSolicitudId === sol.id
+              return (
+                <div
+                  key={sol.id}
+                  className="rounded-xl bg-blanco dark:bg-dark-surface border border-dorado-500/35 dark:border-dark-border p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-guindo-100 dark:bg-guindo-900/50 text-guindo-900 dark:text-dorado-300">
+                        {formatPeriodoCarga(sol.mes, sol.anio)}
+                      </span>
+                      <span className="text-xs font-semibold text-gris-900 dark:text-dark-text truncate">
+                        {sol.nombreArchivo}
+                      </span>
+                      <span className="text-[11px] text-gris-500 dark:text-dark-muted">
+                        · Solicitado por <strong>{sol.usuarioNombre}</strong> (
+                        {formatFechaCarga(sol.creadoEn)})
+                      </span>
+                    </div>
+                    <p className="text-xs text-gris-700 dark:text-dark-muted">
+                      <strong className="text-gris-900 dark:text-dark-text">
+                        Motivo:
+                      </strong>{' '}
+                      {sol.motivo}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void rechazarSolicitud(sol)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated px-3 py-1.5 text-xs font-semibold text-gris-700 dark:text-dark-text hover:bg-gris-100 dark:hover:bg-dark-canvas cursor-pointer disabled:opacity-60"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      <span>Rechazar</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void aprobarSolicitud(sol)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-guindo-900 hover:bg-guindo-800 dark:bg-guindo-700 dark:hover:bg-guindo-600 text-blanco px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
+                    >
+                      {isBusy ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Check className="h-3.5 w-3.5" />
+                      )}
+                      <span>Aprobar y eliminar</span>
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
       <section className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-200 dark:border-dark-border shadow-sm overflow-hidden transition-colors duration-200">
         <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-gris-200 dark:border-dark-border flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
@@ -258,11 +363,14 @@ export function CargasAdminView() {
             </div>
           ) : filteredCargas.length === 0 ? (
             <div className="py-12 px-4 text-center text-sm text-gris-500 dark:text-dark-muted">
-              No se encontraron cargas mensuales con los filtros seleccionados.
+              {isCapturador
+                ? 'No tienes cargas registradas en los últimos 30 días.'
+                : 'No se encontraron cargas mensuales con los filtros seleccionados.'}
             </div>
           ) : (
             filteredCargas.map((carga) => {
               const isDeleting = state.deletingCargaId === carga.id
+              const hasPending = Boolean(carga.solicitudPendiente)
               return (
                 <article key={carga.id} className="p-4 space-y-3 text-xs">
                   <div className="flex items-start justify-between gap-2">
@@ -325,19 +433,50 @@ export function CargasAdminView() {
                     </span>
                   </div>
 
-                  <button
-                    type="button"
-                    disabled={isDeleting}
-                    onClick={() => setPendingDelete(carga)}
-                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated px-3 py-2 text-xs font-semibold text-guindo-900 dark:text-guindo-100 hover:border-guindo-800 hover:bg-guindo-50 dark:hover:bg-guindo-950/60 transition-colors disabled:opacity-60 cursor-pointer"
-                  >
-                    {isDeleting ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Trash2 className="h-3.5 w-3.5" />
-                    )}
-                    <span>Eliminar carga</span>
-                  </button>
+                  {carga.solicitudPendiente && (
+                    <div className="rounded-lg bg-dorado-100/60 dark:bg-dorado-500/15 border border-dorado-500/40 px-3 py-2 text-[11px] text-dorado-700 dark:text-dorado-300">
+                      <strong className="inline-flex items-center gap-1">
+                        <Clock className="h-3 w-3" />
+                        Solicitud de eliminación pendiente:
+                      </strong>{' '}
+                      {carga.solicitudPendiente.motivo}
+                    </div>
+                  )}
+
+                  {isDesarrollador ? (
+                    <button
+                      type="button"
+                      disabled={isDeleting}
+                      onClick={() => setPendingDelete(carga)}
+                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated px-3 py-2 text-xs font-semibold text-guindo-900 dark:text-guindo-100 hover:border-guindo-800 hover:bg-guindo-50 dark:hover:bg-guindo-950/60 transition-colors disabled:opacity-60 cursor-pointer"
+                    >
+                      {isDeleting ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-3.5 w-3.5" />
+                      )}
+                      <span>Eliminar carga</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={hasPending}
+                      onClick={() => { clearFeedback(); setPendingRequest(carga) }}
+                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-dorado-500/50 bg-dorado-100/40 dark:bg-dorado-500/15 px-3 py-2 text-xs font-semibold text-dorado-700 dark:text-dorado-300 hover:bg-dorado-100 dark:hover:bg-dorado-500/25 transition-colors disabled:opacity-60 cursor-pointer"
+                    >
+                      {hasPending ? (
+                        <>
+                          <Clock className="h-3.5 w-3.5" />
+                          <span>Solicitud en revisión</span>
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-3.5 w-3.5" />
+                          <span>Solicitar eliminación</span>
+                        </>
+                      )}
+                    </button>
+                  )}
                 </article>
               )
             })
@@ -379,12 +518,15 @@ export function CargasAdminView() {
                     colSpan={8}
                     className="py-12 text-center text-sm text-gris-500 dark:text-dark-muted"
                   >
-                    No se encontraron cargas mensuales con los filtros seleccionados.
+                    {isCapturador
+                      ? 'No tienes cargas registradas en los últimos 30 días.'
+                      : 'No se encontraron cargas mensuales con los filtros seleccionados.'}
                   </td>
                 </tr>
               ) : (
                 filteredCargas.map((carga) => {
                   const isDeleting = state.deletingCargaId === carga.id
+                  const hasPending = Boolean(carga.solicitudPendiente)
                   return (
                     <tr
                       key={carga.id}
@@ -410,6 +552,12 @@ export function CargasAdminView() {
                             {carga.nombreArchivo}
                           </span>
                         </div>
+                        {carga.solicitudPendiente && (
+                          <span className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-dorado-100/80 dark:bg-dorado-500/20 text-dorado-700 dark:text-dorado-300">
+                            <Clock className="h-2.5 w-2.5" />
+                            Eliminación solicitada
+                          </span>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-4 whitespace-nowrap text-gris-700 dark:text-dark-muted">
@@ -437,19 +585,40 @@ export function CargasAdminView() {
                       </td>
 
                       <td className="py-3.5 px-5 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          disabled={isDeleting}
-                          onClick={() => setPendingDelete(carga)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated px-3 py-1.5 text-xs font-semibold text-gris-700 dark:text-dark-text hover:border-guindo-800 hover:text-guindo-900 hover:bg-guindo-50 dark:hover:bg-guindo-950/60 dark:hover:text-guindo-100 transition-colors disabled:opacity-60 cursor-pointer"
-                        >
-                          {isDeleting ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Trash2 className="h-3.5 w-3.5" />
-                          )}
-                          <span>Eliminar</span>
-                        </button>
+                        {isDesarrollador ? (
+                          <button
+                            type="button"
+                            disabled={isDeleting}
+                            onClick={() => setPendingDelete(carga)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated px-3 py-1.5 text-xs font-semibold text-gris-700 dark:text-dark-text hover:border-guindo-800 hover:text-guindo-900 hover:bg-guindo-50 dark:hover:bg-guindo-950/60 dark:hover:text-guindo-100 transition-colors disabled:opacity-60 cursor-pointer"
+                          >
+                            {isDeleting ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-3.5 w-3.5" />
+                            )}
+                            <span>Eliminar</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={hasPending}
+                            onClick={() => { clearFeedback(); setPendingRequest(carga) }}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-dorado-500/50 bg-dorado-100/40 dark:bg-dorado-500/15 px-3 py-1.5 text-xs font-semibold text-dorado-700 dark:text-dorado-300 hover:bg-dorado-100 dark:hover:bg-dorado-500/25 transition-colors disabled:opacity-60 cursor-pointer"
+                          >
+                            {hasPending ? (
+                              <>
+                                <Clock className="h-3.5 w-3.5" />
+                                <span>En revisión</span>
+                              </>
+                            ) : (
+                              <>
+                                <Send className="h-3.5 w-3.5" />
+                                <span>Solicitar eliminación</span>
+                              </>
+                            )}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   )
@@ -460,12 +629,22 @@ export function CargasAdminView() {
         </div>
       </section>
 
-      {pendingDelete && (
+      {pendingDelete && isDesarrollador && (
         <DeleteCargaModal
           carga={pendingDelete}
           isDeleting={state.deletingCargaId === pendingDelete.id}
           onConfirm={handleConfirmDelete}
           onClose={() => setPendingDelete(null)}
+        />
+      )}
+
+      {pendingRequest && isCapturador && (
+        <SolicitarEliminacionModal
+          carga={pendingRequest}
+          error={state.error}
+          isSubmitting={state.submittingSolicitudCargaId === pendingRequest.id}
+          onConfirm={handleConfirmRequest}
+          onClose={() => setPendingRequest(null)}
         />
       )}
     </div>
