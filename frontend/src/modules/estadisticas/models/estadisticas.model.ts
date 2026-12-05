@@ -158,6 +158,7 @@ export interface EstadisticasState {
   filtrosCargados: EstadisticasFiltroQuery | null
   categorias: CategoriaCatalogoDto[]
   disponibilidad: DisponibilidadTemporal
+  filtrosCargados: EstadisticasFiltroQuery
   estadisticas: EstadisticasResponse | null
   registros: RegistroOperativoConsultaDto[]
   metricaActiva: MetricaEstadistica

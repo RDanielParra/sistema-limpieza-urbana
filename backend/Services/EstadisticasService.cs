@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using Dapper;
 using LimpiezaUrbana.API.Data;
 using LimpiezaUrbana.API.DTOs;
@@ -11,8 +10,7 @@ public interface IEstadisticasService
     Task<EstadisticasResponse> ObtenerEstadisticasAsync(EstadisticasFiltroQuery filtro);
     Task<IEnumerable<CategoriaCatalogoDto>> ObtenerCategoriasAsync();
     Task<RegistrosPaginadosResponse> ListarRegistrosAsync(EstadisticasRegistrosQuery filtro, int limite, int offset);
-    Task<List<RegistroOperativoConsultaDto>> ObtenerRegistrosParaExportarAsync(EstadisticasRegistrosQuery filtro, int maxFilas = 50000);
-    Task<byte[]> ExportarRegistrosCsvAsync(EstadisticasRegistrosQuery filtro, int maxFilas = 50000);
+    Task<List<RegistroOperativoConsultaDto>> ObtenerRegistrosParaExportarAsync(EstadisticasRegistrosQuery filtro, int maxFilas = 15000);
 }
 
 public sealed class EstadisticasService : IEstadisticasService
@@ -45,65 +43,81 @@ public sealed class EstadisticasService : IEstadisticasService
           )
         """;
 
-    private readonly IDbConnectionFactory _db;
+    private static readonly TimeSpan CacheTtlEstadisticas = TimeSpan.FromMinutes(3);
+    private static readonly TimeSpan CacheTtlCategorias = TimeSpan.FromMinutes(10);
 
-    public EstadisticasService(IDbConnectionFactory db)
+    private readonly IDbConnectionFactory _db;
+    private readonly IEstadisticasCacheService _cache;
+
+    public EstadisticasService(IDbConnectionFactory db, IEstadisticasCacheService cache)
     {
         _db = db;
+        _cache = cache;
     }
 
-    public async Task<EstadisticasResponse> ObtenerEstadisticasAsync(EstadisticasFiltroQuery filtro)
+    public Task<EstadisticasResponse> ObtenerEstadisticasAsync(EstadisticasFiltroQuery filtro)
     {
-        var parametros = CrearParametrosFiltro(filtro);
+        var catsKey = filtro.CategoriaIds is { Length: > 0 }
+            ? string.Join(",", filtro.CategoriaIds.OrderBy(id => id))
+            : "*";
+        var cacheKey = $"est:{filtro.FechaInicio:yyyyMMdd}:{filtro.FechaFin:yyyyMMdd}:{filtro.Mes}:{filtro.Anio}:{catsKey}";
 
-        const string spArgs = "CAST(@FechaInicio AS DATE), CAST(@FechaFin AS DATE), CAST(@Mes AS INT), CAST(@Anio AS INT), CAST(@CategoriaIds AS INT[])";
-        const string batchSql = $"""
-            SELECT * FROM sp_estadisticas_totales({spArgs});
-            SELECT * FROM sp_estadisticas_por_categoria({spArgs});
-            SELECT * FROM sp_estadisticas_por_actividad({spArgs});
-            SELECT * FROM sp_estadisticas_series_fecha({spArgs});
-            SELECT * FROM sp_estadisticas_series_mes({spArgs});
-            """;
-
-        using var conn = _db.CreateConnection();
-        using var multi = await conn.QueryMultipleAsync(batchSql, parametros);
-
-        var totales = await multi.ReadSingleAsync<TotalesAcumuladosDto>();
-        var porCategoria = (await multi.ReadAsync<EstadisticaCategoriaDto>()).ToList();
-        var porActividad = (await multi.ReadAsync<EstadisticaActividadDto>()).ToList();
-        var seriesFechaRaw = await multi.ReadAsync<SerieFechaRow>();
-        var seriesMes = (await multi.ReadAsync<SerieMesDto>()).ToList();
-
-        return new EstadisticasResponse
+        return _cache.GetOrCreateAsync(cacheKey, CacheTtlEstadisticas, async () =>
         {
-            Totales = totales,
-            PorCategoria = porCategoria,
-            PorActividad = porActividad,
-            SeriesPorFecha = seriesFechaRaw
-                .Select(r => new SerieFechaDto
-                {
-                    Fecha = DateOnly.FromDateTime(r.FechaDt),
-                    TotalRegistros = r.TotalRegistros,
-                    Ml = r.Ml,
-                    M2 = r.M2,
-                    M3 = r.M3,
-                    Kg = r.Kg
-                })
-                .ToList(),
-            SeriesPorMes = seriesMes
-        };
+            var parametros = CrearParametrosFiltro(filtro);
+
+            const string spArgs = "CAST(@FechaInicio AS DATE), CAST(@FechaFin AS DATE), CAST(@Mes AS INT), CAST(@Anio AS INT), CAST(@CategoriaIds AS INT[])";
+            const string batchSql = $"""
+                SELECT * FROM sp_estadisticas_totales({spArgs});
+                SELECT * FROM sp_estadisticas_por_categoria({spArgs});
+                SELECT * FROM sp_estadisticas_por_actividad({spArgs});
+                SELECT * FROM sp_estadisticas_series_fecha({spArgs});
+                SELECT * FROM sp_estadisticas_series_mes({spArgs});
+                """;
+
+            using var conn = _db.CreateConnection();
+            using var multi = await conn.QueryMultipleAsync(batchSql, parametros);
+
+            var totales = await multi.ReadSingleAsync<TotalesAcumuladosDto>();
+            var porCategoria = (await multi.ReadAsync<EstadisticaCategoriaDto>()).ToList();
+            var porActividad = (await multi.ReadAsync<EstadisticaActividadDto>()).ToList();
+            var seriesFechaRaw = await multi.ReadAsync<SerieFechaRow>();
+            var seriesMes = (await multi.ReadAsync<SerieMesDto>()).ToList();
+
+            return new EstadisticasResponse
+            {
+                Totales = totales,
+                PorCategoria = porCategoria,
+                PorActividad = porActividad,
+                SeriesPorFecha = seriesFechaRaw
+                    .Select(r => new SerieFechaDto
+                    {
+                        Fecha = DateOnly.FromDateTime(r.FechaDt),
+                        TotalRegistros = r.TotalRegistros,
+                        Ml = r.Ml,
+                        M2 = r.M2,
+                        M3 = r.M3,
+                        Kg = r.Kg
+                    })
+                    .ToList(),
+                SeriesPorMes = seriesMes
+            };
+        });
     }
 
     public async Task<IEnumerable<CategoriaCatalogoDto>> ObtenerCategoriasAsync()
     {
-        const string sql = """
-            SELECT id, nombre, descripcion
-            FROM categorias
-            ORDER BY id ASC;
-            """;
+        return await _cache.GetOrCreateAsync("est:categorias", CacheTtlCategorias, async () =>
+        {
+            const string sql = """
+                SELECT id, nombre, descripcion
+                FROM categorias
+                ORDER BY id ASC;
+                """;
 
-        using var conn = _db.CreateConnection();
-        return await conn.QueryAsync<CategoriaCatalogoDto>(sql);
+            using var conn = _db.CreateConnection();
+            return (await conn.QueryAsync<CategoriaCatalogoDto>(sql)).ToList();
+        });
     }
 
     public async Task<RegistrosPaginadosResponse> ListarRegistrosAsync(
@@ -212,9 +226,9 @@ public sealed class EstadisticasService : IEstadisticasService
 
     public async Task<List<RegistroOperativoConsultaDto>> ObtenerRegistrosParaExportarAsync(
         EstadisticasRegistrosQuery filtro,
-        int maxFilas = 50000)
+        int maxFilas = 15000)
     {
-        var limiteSeguro = Math.Clamp(maxFilas, 1, 50000);
+        var limiteSeguro = Math.Clamp(maxFilas, 1, 15000);
         var queryParams = CrearParametrosRegistros(filtro, limiteSeguro, 0);
 
         const string sql = $"""
@@ -285,43 +299,6 @@ public sealed class EstadisticasService : IEstadisticasService
         }).ToList();
     }
 
-    public async Task<byte[]> ExportarRegistrosCsvAsync(EstadisticasRegistrosQuery filtro, int maxFilas = 50000)
-    {
-        var items = await ObtenerRegistrosParaExportarAsync(filtro, maxFilas);
-
-        var sb = new StringBuilder();
-        sb.AppendLine("ID,Carga,Fecha,Cuadrilla,Ubicación,Categoría,Folio / Oficio,Solicitó,Acciones,Barrido (ml),Área (m²),Volumen (m³),Peso (kg)");
-
-        foreach (var r in items)
-        {
-            var fechaStr = r.Fecha.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            var cuadrillaStr = r.NoCuadrilla.HasValue ? r.NoCuadrilla.Value.ToString(CultureInfo.InvariantCulture) : string.Empty;
-            var actividadesStr = string.Join(", ", r.Actividades);
-
-            sb.Append(r.Id.ToString(CultureInfo.InvariantCulture)).Append(',')
-              .Append(r.CargaId.ToString(CultureInfo.InvariantCulture)).Append(',')
-              .Append(fechaStr).Append(',')
-              .Append(cuadrillaStr).Append(',')
-              .Append(EscaparCsv(r.Ubicacion)).Append(',')
-              .Append(EscaparCsv(r.Categoria)).Append(',')
-              .Append(EscaparCsv(r.NumeroOficio)).Append(',')
-              .Append(EscaparCsv(r.SolicitadoRaw)).Append(',')
-              .Append(EscaparCsv(actividadesStr)).Append(',')
-              .Append(r.Ml.ToString("0.##", CultureInfo.InvariantCulture)).Append(',')
-              .Append(r.M2.ToString("0.##", CultureInfo.InvariantCulture)).Append(',')
-              .Append(r.M3.ToString("0.##", CultureInfo.InvariantCulture)).Append(',')
-              .Append(r.Kg.ToString("0.##", CultureInfo.InvariantCulture))
-              .AppendLine();
-        }
-
-        var bom = Encoding.UTF8.GetPreamble();
-        var body = Encoding.UTF8.GetBytes(sb.ToString());
-        var result = new byte[bom.Length + body.Length];
-        Buffer.BlockCopy(bom, 0, result, 0, bom.Length);
-        Buffer.BlockCopy(body, 0, result, bom.Length, body.Length);
-        return result;
-    }
-
     private static object CrearParametrosRegistros(EstadisticasRegistrosQuery filtro, int limite, int offset)
     {
         var baseParams = CrearParametrosFiltro(filtro);
@@ -352,27 +329,6 @@ public sealed class EstadisticasService : IEstadisticasService
             Limite = limite,
             Offset = offset
         };
-    }
-
-    private static string EscaparCsv(string? valor)
-    {
-        if (string.IsNullOrEmpty(valor))
-            return string.Empty;
-
-        var limpio = valor.Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ');
-
-        // Mitigar CSV Formula Injection en Excel
-        if (limpio.Length > 0 && limpio[0] is '=' or '+' or '-' or '@' or '\t')
-        {
-            limpio = "'" + limpio;
-        }
-
-        if (limpio.Contains(',') || limpio.Contains('"'))
-        {
-            return $"\"{limpio.Replace("\"", "\"\"")}\"";
-        }
-
-        return limpio;
     }
 
     private static string EscaparLike(string texto) =>

@@ -10,6 +10,7 @@ export const INITIAL_ESTADISTICAS_STATE: EstadisticasState = {
   filtrosCargados: null,
   categorias: [],
   disponibilidad: EMPTY_DISPONIBILIDAD_TEMPORAL,
+  filtrosCargados: {},
   estadisticas: null,
   registros: [],
   metricaActiva: 'kg',

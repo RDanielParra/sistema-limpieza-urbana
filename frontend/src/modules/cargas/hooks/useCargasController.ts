@@ -80,7 +80,7 @@ export function useCargasController() {
           : 'No se pudo cargar el historial de cargas mensuales.'
       dispatch({ type: 'FETCH_ERROR', payload: message })
     }
-  }, [])
+  }, [isCapturador, isDesarrollador])
 
   useEffect(() => {
     void loadCargas()
