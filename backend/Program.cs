@@ -23,13 +23,26 @@ DefaultTypeMap.MatchNamesWithUnderscores = true;
 var builder = WebApplication.CreateBuilder(args);
 
 const string CorsPolicyName = "FrontendCorsPolicy";
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+    ?.Where(o => !string.IsNullOrWhiteSpace(o))
+    .Select(o => o.Trim().TrimEnd('/'))
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray();
+
+if (allowedOrigins is null || allowedOrigins.Length == 0)
+{
+    allowedOrigins =
+    [
+        "http://localhost:5173",
+        "https://nexxus-jet.vercel.app"
+    ];
+}
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy(CorsPolicyName, policy =>
     {
-        policy.WithOrigins(
-                "http://localhost:5173",
-                "https://nexxus-jet.vercel.app")
+        policy.WithOrigins(allowedOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod()
             .WithExposedHeaders("Content-Disposition");
@@ -97,6 +110,7 @@ builder.Services.AddRateLimiter(options =>
 });
 
 builder.Services.AddSingleton<IDbConnectionFactory, NpgsqlConnectionFactory>();
+builder.Services.AddSingleton<IEstadisticasCacheService, EstadisticasCacheService>();
 builder.Services.AddScoped<IJwtService, JwtService>();
 builder.Services.AddScoped<IExcelPreviewService, ExcelPreviewService>();
 builder.Services.AddScoped<IReportesPersistenceService, ReportesPersistenceService>();
@@ -135,23 +149,41 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 }
 
                 var cache = context.HttpContext.RequestServices.GetRequiredService<IMemoryCache>();
-                var cacheKey = $"usuario_activo_{userId}";
+                var cacheKey = $"usuario_auth_{userId}";
 
-                if (!cache.TryGetValue(cacheKey, out bool estaActivo))
+                if (!cache.TryGetValue(cacheKey, out (bool Activo, string Rol, int TokenVersion) authState))
                 {
                     var db = context.HttpContext.RequestServices.GetRequiredService<IDbConnectionFactory>();
                     using var conn = db.CreateConnection();
-                    var activoDb = await conn.ExecuteScalarAsync<bool?>(
-                        "SELECT activo FROM usuarios WHERE id = @Id LIMIT 1;",
+                    var row = await conn.QueryFirstOrDefaultAsync<(bool Activo, string Rol, int TokenVersion)?>(
+                        "SELECT activo, rol, COALESCE(token_version, 1) AS token_version FROM usuarios WHERE id = @Id LIMIT 1;",
                         new { Id = userId });
 
-                    estaActivo = activoDb == true;
-                    cache.Set(cacheKey, estaActivo, TimeSpan.FromSeconds(45));
+                    authState = row.HasValue
+                        ? (row.Value.Activo, row.Value.Rol, row.Value.TokenVersion)
+                        : (false, string.Empty, 0);
+
+                    cache.Set(cacheKey, authState, TimeSpan.FromSeconds(45));
                 }
 
-                if (!estaActivo)
+                if (!authState.Activo)
                 {
                     context.Fail("La cuenta está desactivada o no existe.");
+                    return;
+                }
+
+                var tokenRol = context.Principal?.FindFirstValue(ClaimTypes.Role);
+                if (!string.Equals(tokenRol, authState.Rol, StringComparison.Ordinal))
+                {
+                    context.Fail("El rol de la cuenta cambió. Inicia sesión nuevamente.");
+                    return;
+                }
+
+                var tokenVersionClaim = context.Principal?.FindFirstValue("token_version");
+                var tokenVersion = int.TryParse(tokenVersionClaim, out var parsedVer) ? parsedVer : 1;
+                if (tokenVersion != authState.TokenVersion)
+                {
+                    context.Fail("Tu sesión fue revocada. Inicia sesión nuevamente.");
                 }
             }
         };

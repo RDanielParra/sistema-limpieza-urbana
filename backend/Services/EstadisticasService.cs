@@ -45,65 +45,81 @@ public sealed class EstadisticasService : IEstadisticasService
           )
         """;
 
-    private readonly IDbConnectionFactory _db;
+    private static readonly TimeSpan CacheTtlEstadisticas = TimeSpan.FromMinutes(3);
+    private static readonly TimeSpan CacheTtlCategorias = TimeSpan.FromMinutes(10);
 
-    public EstadisticasService(IDbConnectionFactory db)
+    private readonly IDbConnectionFactory _db;
+    private readonly IEstadisticasCacheService _cache;
+
+    public EstadisticasService(IDbConnectionFactory db, IEstadisticasCacheService cache)
     {
         _db = db;
+        _cache = cache;
     }
 
-    public async Task<EstadisticasResponse> ObtenerEstadisticasAsync(EstadisticasFiltroQuery filtro)
+    public Task<EstadisticasResponse> ObtenerEstadisticasAsync(EstadisticasFiltroQuery filtro)
     {
-        var parametros = CrearParametrosFiltro(filtro);
+        var catsKey = filtro.CategoriaIds is { Length: > 0 }
+            ? string.Join(",", filtro.CategoriaIds.OrderBy(id => id))
+            : "*";
+        var cacheKey = $"est:{filtro.FechaInicio:yyyyMMdd}:{filtro.FechaFin:yyyyMMdd}:{filtro.Mes}:{filtro.Anio}:{catsKey}";
 
-        const string spArgs = "CAST(@FechaInicio AS DATE), CAST(@FechaFin AS DATE), CAST(@Mes AS INT), CAST(@Anio AS INT), CAST(@CategoriaIds AS INT[])";
-        const string batchSql = $"""
-            SELECT * FROM sp_estadisticas_totales({spArgs});
-            SELECT * FROM sp_estadisticas_por_categoria({spArgs});
-            SELECT * FROM sp_estadisticas_por_actividad({spArgs});
-            SELECT * FROM sp_estadisticas_series_fecha({spArgs});
-            SELECT * FROM sp_estadisticas_series_mes({spArgs});
-            """;
-
-        using var conn = _db.CreateConnection();
-        using var multi = await conn.QueryMultipleAsync(batchSql, parametros);
-
-        var totales = await multi.ReadSingleAsync<TotalesAcumuladosDto>();
-        var porCategoria = (await multi.ReadAsync<EstadisticaCategoriaDto>()).ToList();
-        var porActividad = (await multi.ReadAsync<EstadisticaActividadDto>()).ToList();
-        var seriesFechaRaw = await multi.ReadAsync<SerieFechaRow>();
-        var seriesMes = (await multi.ReadAsync<SerieMesDto>()).ToList();
-
-        return new EstadisticasResponse
+        return _cache.GetOrCreateAsync(cacheKey, CacheTtlEstadisticas, async () =>
         {
-            Totales = totales,
-            PorCategoria = porCategoria,
-            PorActividad = porActividad,
-            SeriesPorFecha = seriesFechaRaw
-                .Select(r => new SerieFechaDto
-                {
-                    Fecha = DateOnly.FromDateTime(r.FechaDt),
-                    TotalRegistros = r.TotalRegistros,
-                    Ml = r.Ml,
-                    M2 = r.M2,
-                    M3 = r.M3,
-                    Kg = r.Kg
-                })
-                .ToList(),
-            SeriesPorMes = seriesMes
-        };
+            var parametros = CrearParametrosFiltro(filtro);
+
+            const string spArgs = "CAST(@FechaInicio AS DATE), CAST(@FechaFin AS DATE), CAST(@Mes AS INT), CAST(@Anio AS INT), CAST(@CategoriaIds AS INT[])";
+            const string batchSql = $"""
+                SELECT * FROM sp_estadisticas_totales({spArgs});
+                SELECT * FROM sp_estadisticas_por_categoria({spArgs});
+                SELECT * FROM sp_estadisticas_por_actividad({spArgs});
+                SELECT * FROM sp_estadisticas_series_fecha({spArgs});
+                SELECT * FROM sp_estadisticas_series_mes({spArgs});
+                """;
+
+            using var conn = _db.CreateConnection();
+            using var multi = await conn.QueryMultipleAsync(batchSql, parametros);
+
+            var totales = await multi.ReadSingleAsync<TotalesAcumuladosDto>();
+            var porCategoria = (await multi.ReadAsync<EstadisticaCategoriaDto>()).ToList();
+            var porActividad = (await multi.ReadAsync<EstadisticaActividadDto>()).ToList();
+            var seriesFechaRaw = await multi.ReadAsync<SerieFechaRow>();
+            var seriesMes = (await multi.ReadAsync<SerieMesDto>()).ToList();
+
+            return new EstadisticasResponse
+            {
+                Totales = totales,
+                PorCategoria = porCategoria,
+                PorActividad = porActividad,
+                SeriesPorFecha = seriesFechaRaw
+                    .Select(r => new SerieFechaDto
+                    {
+                        Fecha = DateOnly.FromDateTime(r.FechaDt),
+                        TotalRegistros = r.TotalRegistros,
+                        Ml = r.Ml,
+                        M2 = r.M2,
+                        M3 = r.M3,
+                        Kg = r.Kg
+                    })
+                    .ToList(),
+                SeriesPorMes = seriesMes
+            };
+        });
     }
 
     public async Task<IEnumerable<CategoriaCatalogoDto>> ObtenerCategoriasAsync()
     {
-        const string sql = """
-            SELECT id, nombre, descripcion
-            FROM categorias
-            ORDER BY id ASC;
-            """;
+        return await _cache.GetOrCreateAsync("est:categorias", CacheTtlCategorias, async () =>
+        {
+            const string sql = """
+                SELECT id, nombre, descripcion
+                FROM categorias
+                ORDER BY id ASC;
+                """;
 
-        using var conn = _db.CreateConnection();
-        return await conn.QueryAsync<CategoriaCatalogoDto>(sql);
+            using var conn = _db.CreateConnection();
+            return (await conn.QueryAsync<CategoriaCatalogoDto>(sql)).ToList();
+        });
     }
 
     public async Task<RegistrosPaginadosResponse> ListarRegistrosAsync(

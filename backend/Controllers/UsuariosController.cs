@@ -24,11 +24,16 @@ public sealed class UsuariosController : ControllerBase
 
     private readonly IDbConnectionFactory _db;
     private readonly IMemoryCache _cache;
+    private readonly ILogger<UsuariosController> _logger;
 
-    public UsuariosController(IDbConnectionFactory db, IMemoryCache cache)
+    public UsuariosController(
+        IDbConnectionFactory db,
+        IMemoryCache cache,
+        ILogger<UsuariosController> logger)
     {
         _db = db;
         _cache = cache;
+        _logger = logger;
     }
 
     [HttpGet]
@@ -75,6 +80,10 @@ public sealed class UsuariosController : ControllerBase
                 request.Rol
             });
 
+            _logger.LogInformation(
+                "Usuario #{ActorId} creó la cuenta #{TargetId} ('{Username}', rol {Rol})",
+                ObtenerUsuarioActualId(), creado.Id, creado.Username, creado.Rol);
+
             return CreatedAtAction(nameof(Listar), new { id = creado.Id }, creado);
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
@@ -100,13 +109,14 @@ public sealed class UsuariosController : ControllerBase
             });
         }
 
-        if (!string.IsNullOrWhiteSpace(request.Password) && request.Password.Length < 6)
+        if (!string.IsNullOrWhiteSpace(request.Password) && request.Password.Length < 8)
         {
-            return BadRequest(new { mensaje = "La contraseña debe tener al menos 6 caracteres." });
+            return BadRequest(new { mensaje = "La contraseña debe tener al menos 8 caracteres." });
         }
 
         const string selectSql = """
-            SELECT id, nombre_completo, nombre_usuario, password_hash, rol, activo
+            SELECT id, nombre_completo, nombre_usuario, password_hash, rol, activo,
+                   COALESCE(token_version, 1) AS token_version
             FROM usuarios
             WHERE id = @Id
             LIMIT 1;
@@ -122,16 +132,20 @@ public sealed class UsuariosController : ControllerBase
         var nuevoNombreCompleto = request.NombreCompleto.Trim();
         var nuevoNombreUsuario = request.Username.Trim().ToLowerInvariant();
         var nuevoRol = request.Rol;
-        var nuevoPasswordHash = string.IsNullOrWhiteSpace(request.Password)
-            ? actual.PasswordHash
-            : BCrypt.Net.BCrypt.HashPassword(request.Password);
+        var cambioPassword = !string.IsNullOrWhiteSpace(request.Password);
+        var cambioRol = !string.Equals(actual.Rol, nuevoRol, StringComparison.Ordinal);
+        var nuevoPasswordHash = cambioPassword
+            ? BCrypt.Net.BCrypt.HashPassword(request.Password)
+            : actual.PasswordHash;
+        var incrementarVersion = cambioPassword || cambioRol;
 
         const string updateSql = """
             UPDATE usuarios
             SET nombre_completo = @NombreCompleto,
                 nombre_usuario  = @NombreUsuario,
                 rol             = @Rol,
-                password_hash   = @PasswordHash
+                password_hash   = @PasswordHash,
+                token_version   = CASE WHEN @IncrementarVersion THEN COALESCE(token_version, 1) + 1 ELSE COALESCE(token_version, 1) END
             WHERE id = @Id
             RETURNING id, nombre_usuario AS username, nombre_completo, rol, activo;
             """;
@@ -144,8 +158,15 @@ public sealed class UsuariosController : ControllerBase
                 NombreCompleto = nuevoNombreCompleto,
                 NombreUsuario = nuevoNombreUsuario,
                 Rol = nuevoRol,
-                PasswordHash = nuevoPasswordHash
+                PasswordHash = nuevoPasswordHash,
+                IncrementarVersion = incrementarVersion
             });
+
+            _cache.Remove($"usuario_auth_{id}");
+
+            _logger.LogInformation(
+                "Usuario #{ActorId} editó cuenta #{TargetId} ('{Username}', rol {RolAnterior}->{RolNuevo}, passwordActualizada={CambioPassword})",
+                currentUserId, id, actualizado.Username, actual.Rol, actualizado.Rol, cambioPassword);
 
             return Ok(actualizado);
         }
@@ -166,7 +187,8 @@ public sealed class UsuariosController : ControllerBase
 
         const string sql = """
             UPDATE usuarios
-            SET activo = @Activo
+            SET activo = @Activo,
+                token_version = CASE WHEN @Activo = FALSE THEN COALESCE(token_version, 1) + 1 ELSE COALESCE(token_version, 1) END
             WHERE id = @Id
             RETURNING id, nombre_usuario AS username, nombre_completo, rol, activo;
             """;
@@ -183,7 +205,10 @@ public sealed class UsuariosController : ControllerBase
             return NotFound(new { mensaje = $"No se encontró el usuario con id {id}." });
         }
 
-        _cache.Remove($"usuario_activo_{id}");
+        _cache.Remove($"usuario_auth_{id}");
+        _logger.LogInformation(
+            "Usuario #{ActorId} cambió estado de cuenta #{TargetId} ('{Username}') a activo={Activo}",
+            currentUserId, id, actualizado.Username, actualizado.Activo);
 
         return Ok(actualizado);
     }
