@@ -9,6 +9,7 @@ export const INITIAL_ESTADISTICAS_STATE: EstadisticasState = {
   filtros: {},
   categorias: [],
   disponibilidad: EMPTY_DISPONIBILIDAD_TEMPORAL,
+  filtrosCargados: {},
   estadisticas: null,
   registros: [],
   metricaActiva: 'kg',
@@ -81,6 +82,7 @@ export function estadisticasReducer(
       )
       return {
         ...state,
+        filtrosCargados: action.payload.filtros,
         estadisticas: action.payload.estadisticas,
         registros: action.payload.registros,
         disponibilidad: action.payload.disponibilidad ?? state.disponibilidad,

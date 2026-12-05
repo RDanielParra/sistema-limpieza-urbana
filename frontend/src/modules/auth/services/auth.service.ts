@@ -99,6 +99,36 @@ export const authService = {
     return usuario
   },
 
+  async cambiarPassword(
+    passwordActual: string,
+    passwordNueva: string,
+  ): Promise<{ mensaje: string; token: string }> {
+    const response = await httpClient.patch<{ mensaje: string; token: string }>(
+      API_ENDPOINTS.AUTH.PASSWORD,
+      { passwordActual, passwordNueva },
+    )
+    if (response.token) {
+      const current = this.getStoredSession()
+      if (current) {
+        this.saveSession({ ...current, token: response.token })
+      }
+    }
+    return response
+  },
+
+  pingHealth(): void {
+    if (isDemoModeActive()) return
+    void httpClient
+      .get<unknown>(API_ENDPOINTS.HEALTH, {
+        skipAuth: true,
+        handleUnauthorized: false,
+        timeoutMs: 65_000,
+      })
+      .catch(() => {
+        // Ping silencioso para despertar Render durante el login
+      })
+  },
+
   saveSession(session: AuthSession): void {
     try {
       const { storage, key } = getActiveStorage()

@@ -303,6 +303,7 @@ function ReportesPreviewRowComponent({
           {showCustomInput ? (
             <input
               type="text"
+              list="slu-special-activities-list"
               aria-label="Actividad especial"
               value={customDraft}
               onChange={(e) => {

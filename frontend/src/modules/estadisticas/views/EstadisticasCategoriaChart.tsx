@@ -1,5 +1,5 @@
-import { PieChart as PieChartIcon } from 'lucide-react'
-import { useMemo } from 'react'
+import { ImageDown, Loader2, PieChart as PieChartIcon } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import {
   Cell,
   Pie,
@@ -17,6 +17,15 @@ import {
   type EstadisticaCategoriaDto,
   type MetricaEstadistica,
 } from '../models/estadisticas.model'
+import {
+  downloadCanvasAsPng,
+  renderHorizontalBarsCanvas,
+} from '../utils/chartImageExport'
+import {
+  buildCategoriaCaption,
+  describePeriodoHumano,
+  formatActividadesCount,
+} from '../utils/estadisticasResumenTexto'
 import { getCategoryColor } from './chartTheme'
 
 interface CategoriaChartRow extends EstadisticaCategoriaDto {
@@ -75,6 +84,7 @@ function CategoriaTooltip({
 export function EstadisticasCategoriaChart() {
   const { isDark } = useThemeController()
   const { state, toggleCategoryFilter } = useEstadisticasController()
+  const [isExportingPng, setIsExportingPng] = useState(false)
   const metricaConfig = getMetricaConfig(state.metricaActiva)
 
   const { rows, totalMetrica } = useMemo(() => {
@@ -96,6 +106,39 @@ export function EstadisticasCategoriaChart() {
   }, [state.estadisticas, state.metricaActiva, isDark])
 
   const selectedIds = state.filtros.categoriaIds ?? []
+  const periodoLabel = describePeriodoHumano(state.filtros)
+
+  const handleDownloadPng = async () => {
+    if (rows.length === 0) return
+    setIsExportingPng(true)
+    try {
+      const caption = buildCategoriaCaption(
+        state.metricaActiva,
+        periodoLabel,
+        rows,
+      )
+      const canvas = await renderHorizontalBarsCanvas(
+        rows.map((item) => ({
+          label: item.categoria,
+          value: item.valor,
+          valueLabel: `${formatMetricaValue(item.valor, state.metricaActiva)} (${formatNumberEs(item.porcentaje, 1)}%)`,
+          secondaryLabel: formatActividadesCount(item.totalRegistros),
+          color: getCategoryColor(item.categoria, false),
+        })),
+        {
+          title: `Por tipo de solicitud · ${metricaConfig.label}`,
+          subtitle: `Periodo: ${periodoLabel}`,
+          description: caption,
+        },
+      )
+      await downloadCanvasAsPng(
+        canvas,
+        `grafica_categorias_${state.metricaActiva}.png`,
+      )
+    } finally {
+      setIsExportingPng(false)
+    }
+  }
 
   return (
     <section className="bg-blanco dark:bg-dark-surface rounded-2xl border border-gris-300 dark:border-dark-border shadow-sm p-4 sm:p-5 flex flex-col gap-4 transition-colors duration-200">
@@ -106,13 +149,28 @@ export function EstadisticasCategoriaChart() {
           </div>
           <div>
             <h2 className="text-sm sm:text-base font-bold text-gris-900 dark:text-dark-text">
-              Desglose por categoría
+              Por tipo de solicitud
             </h2>
             <p className="text-xs text-gris-500 dark:text-dark-muted">
-              Distribución por origen de solicitud ({metricaConfig.unit}). Toca una categoría para filtrar.
+              Cómo se reparte {metricaConfig.label.toLowerCase()} ({metricaConfig.unit}). Toca una opción para filtrar.
             </p>
           </div>
         </div>
+
+        <button
+          type="button"
+          disabled={isExportingPng || rows.length === 0}
+          onClick={() => void handleDownloadPng()}
+          title="Descargar gráfica como imagen PNG con descripción"
+          className="no-print inline-flex items-center gap-1.5 rounded-lg border border-gris-300 dark:border-dark-border bg-blanco dark:bg-dark-elevated hover:border-dorado-500 text-gris-700 dark:text-dark-text hover:text-guindo-900 dark:hover:text-dorado-300 px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+        >
+          {isExportingPng ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <ImageDown className="h-3.5 w-3.5" />
+          )}
+          <span className="hidden sm:inline">Imagen</span>
+        </button>
       </div>
 
       {rows.length === 0 ? (
@@ -208,9 +266,7 @@ export function EstadisticasCategoriaChart() {
                   </div>
 
                   <div className="mt-1.5 flex items-center justify-between text-[11px] text-gris-500 dark:text-dark-muted tabular-nums">
-                    <span>
-                      {formatNumberEs(item.totalRegistros, 0)} actividades realizadas
-                    </span>
+                    <span>{formatActividadesCount(item.totalRegistros)}</span>
                     <span className="font-semibold text-gris-700 dark:text-dark-text/90">
                       {formatNumberEs(item.porcentaje, 1)}%
                     </span>

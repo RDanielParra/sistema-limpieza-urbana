@@ -1,41 +1,101 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
-  /* Paleta Institucional Gobierno de Nuevo Laredo: Guindo, Blanco, Gris Oscuro y Dorado */
-  --color-guindo-950: #3d0c1e;
-  --color-guindo-900: #721b3a;
-  --color-guindo-800: #872347;
-  --color-guindo-700: #9d2c54;
-  --color-guindo-600: #b23561;
-  --color-guindo-100: #f9ecf1;
-  --color-guindo-50: #fdf7f9;
+/* ============================================================================
+ * VARIABLES MAESTRAS DE IDENTIDAD INSTITUCIONAL (CAMBIO DE ADMINISTRACIÓN)
+ * Para recolorar todo el sistema (UI, gráficas, imágenes PNG y reportes PDF),
+ * únicamente actualiza los valores hexadecimales de este bloque :root y los
+ * logos/textos en frontend/src/modules/core/config/brand.config.ts.
+ * ============================================================================ */
+:root {
+  /* Color principal de administración (Guindo institucional actual) */
+  --brand-primary-950: #3d0c1e;
+  --brand-primary-900: #721b3a;
+  --brand-primary-800: #872347;
+  --brand-primary-700: #9d2c54;
+  --brand-primary-600: #b23561;
+  --brand-primary-100: #f9ecf1;
+  --brand-primary-50: #fdf7f9;
+  --brand-primary-dark-accent: #c94a77;
+  --brand-primary-dark-soft: #e2749a;
+  --brand-hero-dark-from: #5d1530;
+  --brand-hero-dark-via: #450e23;
+  --brand-hero-dark-to: #270713;
 
-  --color-dorado-700: #916d2b;
-  --color-dorado-600: #b0883d;
-  --color-dorado-500: #c89e4f;
-  --color-dorado-400: #dbb872;
-  --color-dorado-300: #e6cc96;
-  --color-dorado-100: #faf3e4;
+  /* Color secundario / acento (Dorado institucional actual) */
+  --brand-secondary-700: #916d2b;
+  --brand-secondary-600: #b0883d;
+  --brand-secondary-500: #c89e4f;
+  --brand-secondary-400: #dbb872;
+  --brand-secondary-300: #e6cc96;
+  --brand-secondary-100: #faf3e4;
 
-  --color-gris-950: #18191c;
-  --color-gris-900: #232428;
-  --color-gris-800: #32343a;
-  --color-gris-700: #4b4e57;
-  --color-gris-500: #6e727c;
-  --color-gris-300: #d5d7dd;
-  --color-gris-200: #e7e9ee;
-  --color-gris-100: #f4f5f7;
+  /* Escala neutra clara */
+  --brand-neutral-950: #18191c;
+  --brand-neutral-900: #232428;
+  --brand-neutral-800: #32343a;
+  --brand-neutral-700: #4b4e57;
+  --brand-neutral-500: #6e727c;
+  --brand-neutral-300: #d5d7dd;
+  --brand-neutral-200: #e7e9ee;
+  --brand-neutral-100: #f4f5f7;
+  --brand-white: #ffffff;
 
-  /* Tonos cálidos refinados exclusivos para Modo Oscuro (armonía con Guindo y Dorado) */
-  --color-dark-canvas: #141013;
-  --color-dark-surface: #201a1e;
-  --color-dark-elevated: #2c2429;
-  --color-dark-border: #3d3239;
-  --color-dark-text: #f5f1f3;
-  --color-dark-muted: #b8acb3;
+  /* Superficies modo oscuro (armonizadas con el color principal) */
+  --brand-dark-canvas: #141013;
+  --brand-dark-surface: #201a1e;
+  --brand-dark-elevated: #2c2429;
+  --brand-dark-border: #3d3239;
+  --brand-dark-text: #f5f1f3;
+  --brand-dark-muted: #b8acb3;
 
-  --color-blanco: #ffffff;
+  /* Acentos complementarios para gráficas de múltiples categorías */
+  --brand-chart-accent-3: #2f6f7e;
+  --brand-chart-accent-4: #5c4b7d;
+  --brand-chart-accent-5: #b86b35;
+  --brand-chart-accent-6: #3b7a57;
+  --brand-chart-accent-7: #8c4a6e;
+  --brand-chart-dark-accent-3: #5cb2c7;
+  --brand-chart-dark-accent-4: #9d88c7;
+  --brand-chart-dark-accent-5: #e0965e;
+  --brand-chart-dark-accent-6: #6ac290;
+  --brand-chart-dark-accent-7: #d482ae;
+}
+
+@theme inline {
+  /* Mapeo dinámico de tokens Tailwind hacia las variables maestras :root */
+  --color-guindo-950: var(--brand-primary-950);
+  --color-guindo-900: var(--brand-primary-900);
+  --color-guindo-800: var(--brand-primary-800);
+  --color-guindo-700: var(--brand-primary-700);
+  --color-guindo-600: var(--brand-primary-600);
+  --color-guindo-100: var(--brand-primary-100);
+  --color-guindo-50: var(--brand-primary-50);
+
+  --color-dorado-700: var(--brand-secondary-700);
+  --color-dorado-600: var(--brand-secondary-600);
+  --color-dorado-500: var(--brand-secondary-500);
+  --color-dorado-400: var(--brand-secondary-400);
+  --color-dorado-300: var(--brand-secondary-300);
+  --color-dorado-100: var(--brand-secondary-100);
+
+  --color-gris-950: var(--brand-neutral-950);
+  --color-gris-900: var(--brand-neutral-900);
+  --color-gris-800: var(--brand-neutral-800);
+  --color-gris-700: var(--brand-neutral-700);
+  --color-gris-500: var(--brand-neutral-500);
+  --color-gris-300: var(--brand-neutral-300);
+  --color-gris-200: var(--brand-neutral-200);
+  --color-gris-100: var(--brand-neutral-100);
+
+  --color-dark-canvas: var(--brand-dark-canvas);
+  --color-dark-surface: var(--brand-dark-surface);
+  --color-dark-elevated: var(--brand-dark-elevated);
+  --color-dark-border: var(--brand-dark-border);
+  --color-dark-text: var(--brand-dark-text);
+  --color-dark-muted: var(--brand-dark-muted);
+
+  --color-blanco: var(--brand-white);
 
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
 }
@@ -74,6 +134,24 @@
     -moz-appearance: textfield;
     appearance: textfield;
   }
+}
+
+.login-hero-bg {
+  background-image: linear-gradient(
+    to bottom right,
+    var(--brand-primary-900),
+    var(--brand-primary-900),
+    var(--brand-primary-950)
+  );
+}
+
+.dark .login-hero-bg {
+  background-image: linear-gradient(
+    to bottom right,
+    var(--brand-hero-dark-from),
+    var(--brand-hero-dark-via),
+    var(--brand-hero-dark-to)
+  );
 }
 
 .no-scrollbar {

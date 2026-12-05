@@ -18,6 +18,8 @@ public sealed class ConfirmarReporteRequest
     [MinLength(1, ErrorMessage = "Debe incluir al menos un registro.")]
     [MaxLength(5000, ErrorMessage = "Se excedió el límite máximo de 5,000 registros por carga.")]
     public List<RegistroConfirmarDto> Registros { get; set; } = new();
+
+    public bool ReemplazarExistente { get; set; } = false;
 }
 
 public sealed class RegistroConfirmarDto
@@ -81,6 +83,48 @@ public sealed class CargaMensualDto
     public decimal TotalM2 { get; set; }
     public decimal TotalM3 { get; set; }
     public decimal TotalKg { get; set; }
+    public SolicitudEliminacionResumenDto? SolicitudPendiente { get; set; }
+}
+
+public sealed class SolicitudEliminacionResumenDto
+{
+    public int Id { get; set; }
+    public string Motivo { get; set; } = string.Empty;
+    public int UsuarioId { get; set; }
+    public string UsuarioNombre { get; set; } = string.Empty;
+    public DateTime CreadoEn { get; set; }
+}
+
+public sealed class SolicitudEliminacionCargaDto
+{
+    public int Id { get; set; }
+    public int CargaId { get; set; }
+    public int Mes { get; set; }
+    public int Anio { get; set; }
+    public string NombreArchivo { get; set; } = string.Empty;
+    public int UsuarioId { get; set; }
+    public string UsuarioNombre { get; set; } = string.Empty;
+    public string Motivo { get; set; } = string.Empty;
+    public string Estado { get; set; } = "Pendiente";
+    public DateTime CreadoEn { get; set; }
+    public int? ResueltoPor { get; set; }
+    public string? ResueltoPorNombre { get; set; }
+    public DateTime? ResueltoEn { get; set; }
+    public string? ComentarioResolucion { get; set; }
+}
+
+public sealed class CrearSolicitudEliminacionRequest
+{
+    [Required(ErrorMessage = "Debes indicar el motivo de la solicitud de eliminación.")]
+    [MinLength(10, ErrorMessage = "El motivo debe tener al menos 10 caracteres.")]
+    [MaxLength(500, ErrorMessage = "El motivo no puede exceder 500 caracteres.")]
+    public string Motivo { get; set; } = string.Empty;
+}
+
+public sealed class ResolverSolicitudEliminacionRequest
+{
+    [MaxLength(300, ErrorMessage = "El comentario no puede exceder 300 caracteres.")]
+    public string? Comentario { get; set; }
 }
 
 public sealed class EliminarCargaResponse
