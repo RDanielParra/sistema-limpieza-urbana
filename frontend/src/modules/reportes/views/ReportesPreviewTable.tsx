@@ -18,6 +18,7 @@ import {
   useActionState,
   useCallback,
   useDeferredValue,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -127,14 +128,24 @@ export function ReportesPreviewTable({
   const [searchTerm, setSearchTerm] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL')
   const [showWarnings, setShowWarnings] = useState(false)
-  const [confirmOverwrite, setConfirmOverwrite] = useState(false)
-  const [serverRequiresOverwrite, setServerRequiresOverwrite] = useState(false)
+  const [confirmedOverwriteKey, setConfirmedOverwriteKey] = useState<string | null>(null)
+  const [serverOverwriteKey, setServerOverwriteKey] = useState<string | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PREVIEW_PAGE_SIZE)
 
   const tableSectionRef = useRef<HTMLElement>(null)
 
   const currentFileKey = `${preview.nombreArchivo}|${preview.totalHojasLeidas}`
+  const overwriteTargetKey = `${currentFileKey}|${preview.mes ?? ''}|${preview.anio ?? ''}`
+  const activeTargetKeyRef = useRef(overwriteTargetKey)
+
+  useEffect(() => {
+    activeTargetKeyRef.current = overwriteTargetKey
+  }, [overwriteTargetKey])
+
+  const confirmOverwrite = confirmedOverwriteKey === overwriteTargetKey
+  const serverRequiresOverwrite = serverOverwriteKey === overwriteTargetKey
+
   if (lastFileKey !== currentFileKey) {
     setLastFileKey(currentFileKey)
     setSelectedSheet(firstAvailableSheet)
@@ -291,14 +302,14 @@ export function ReportesPreviewTable({
       }
     }
 
+    const submitTargetKey = overwriteTargetKey
+
     try {
       const response = await reportesService.confirmarCarga({
         mes: preview.mes,
         anio: preview.anio,
         nombreArchivo: preview.nombreArchivo,
-        reemplazarExistente: Boolean(
-          confirmOverwrite || existingLoadForPeriod || serverRequiresOverwrite,
-        ),
+        reemplazarExistente: confirmOverwrite,
         registros: preview.registros.map((row) => ({
           fecha: row.fecha!,
           noCuadrilla: row.noCuadrilla,
@@ -313,13 +324,17 @@ export function ReportesPreviewTable({
         })),
       })
 
-      setServerRequiresOverwrite(false)
-      setConfirmOverwrite(false)
+      setServerOverwriteKey(null)
+      setConfirmedOverwriteKey(null)
       onConfirmed(response)
       return { status: 'success', error: null }
     } catch (err) {
-      if (err instanceof HttpError && err.status === 409) {
-        setServerRequiresOverwrite(true)
+      if (
+        err instanceof HttpError &&
+        err.status === 409 &&
+        activeTargetKeyRef.current === submitTargetKey
+      ) {
+        setServerOverwriteKey(submitTargetKey)
       }
       return {
         status: 'error',
@@ -487,7 +502,11 @@ export function ReportesPreviewTable({
                   <input
                     type="checkbox"
                     checked={confirmOverwrite}
-                    onChange={(e) => setConfirmOverwrite(e.target.checked)}
+                    onChange={(e) =>
+                      setConfirmedOverwriteKey(
+                        e.target.checked ? overwriteTargetKey : null,
+                      )
+                    }
                     className="h-3.5 w-3.5 accent-guindo-900 cursor-pointer"
                   />
                   <span>Confirmo reemplazar la carga anterior de este periodo</span>
