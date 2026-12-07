@@ -388,10 +388,12 @@ function EstadisticasDashboardContent() {
         <div key="panel-general" className="animate-slu-panel-in space-y-4 sm:space-y-5">
           <EstadisticasFiltersBar />
 
-          {executiveSummary && !state.isLoadingDashboard && (
+          {executiveSummary && (
             <section
               aria-label="Resumen en lenguaje claro"
-              className="rounded-2xl border border-guindo-900/20 dark:border-dorado-400/25 bg-blanco dark:bg-dark-surface px-4 py-3.5 sm:px-5 sm:py-4 shadow-2xs flex items-start gap-3"
+              className={`rounded-2xl border border-guindo-900/20 dark:border-dorado-400/25 bg-blanco dark:bg-dark-surface px-4 py-3.5 sm:px-5 sm:py-4 shadow-2xs flex items-start gap-3 transition-opacity duration-200 ${
+                state.isLoadingDashboard ? 'opacity-70' : 'opacity-100'
+              }`}
             >
               <div className="h-8 w-8 rounded-xl bg-guindo-100 dark:bg-guindo-900/50 text-guindo-900 dark:text-dorado-300 flex items-center justify-center shrink-0 mt-0.5">
                 <Sparkles className="h-4 w-4" />

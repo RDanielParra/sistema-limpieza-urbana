@@ -159,6 +159,7 @@ export interface EstadisticasState {
   categorias: CategoriaCatalogoDto[]
   disponibilidad: DisponibilidadTemporal
   estadisticas: EstadisticasResponse | null
+  porCategoriaPeriodo: EstadisticaCategoriaDto[]
   registros: RegistroOperativoConsultaDto[]
   metricaActiva: MetricaEstadistica
   modoSerie: SerieTemporalModo
@@ -184,6 +185,7 @@ export type EstadisticasAction =
       payload: {
         filtros: EstadisticasFiltroQuery
         estadisticas: EstadisticasResponse
+        porCategoriaPeriodo?: EstadisticaCategoriaDto[]
         registros: RegistroOperativoConsultaDto[]
         disponibilidad?: DisponibilidadTemporal
         updatedAt: string

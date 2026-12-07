@@ -5,11 +5,13 @@ import {
   Ruler,
   Scale,
 } from 'lucide-react'
+import { useMemo } from 'react'
 import { useEstadisticasController } from '../hooks/useEstadisticasController'
 import {
   formatNumberEs,
   METRICAS_CONFIG,
   type MetricaEstadistica,
+  type TotalesAcumuladosDto,
 } from '../models/estadisticas.model'
 
 function renderMetricaIcon(metrica: MetricaEstadistica) {
@@ -29,7 +31,50 @@ function renderMetricaIcon(metrica: MetricaEstadistica) {
 
 export function EstadisticasKpiGrid() {
   const { state, setMetricaActiva } = useEstadisticasController()
-  const totales = state.estadisticas?.totales
+
+  // Cuando cambia únicamente el filtro de categorías y el periodo ya está cargado,
+  // calculamos al instante los totales exactos desde porCategoriaPeriodo (0 ms).
+  const totales = useMemo<TotalesAcumuladosDto | undefined>(() => {
+    const loaded = state.estadisticas?.totales
+    if (!loaded) return undefined
+
+    const sameTemporal =
+      state.filtrosCargados !== null &&
+      (state.filtros.fechaInicio ?? '') ===
+        (state.filtrosCargados.fechaInicio ?? '') &&
+      (state.filtros.fechaFin ?? '') ===
+        (state.filtrosCargados.fechaFin ?? '') &&
+      state.filtros.mes === state.filtrosCargados.mes &&
+      state.filtros.anio === state.filtrosCargados.anio
+
+    if (!sameTemporal || state.porCategoriaPeriodo.length === 0) {
+      return loaded
+    }
+
+    const activeCatIds = state.filtros.categoriaIds ?? []
+    const subset =
+      activeCatIds.length > 0
+        ? state.porCategoriaPeriodo.filter((cat) =>
+            activeCatIds.includes(cat.categoriaId),
+          )
+        : state.porCategoriaPeriodo
+
+    return subset.reduce<TotalesAcumuladosDto>(
+      (acc, cat) => ({
+        totalRegistros: acc.totalRegistros + cat.totalRegistros,
+        ml: acc.ml + cat.ml,
+        m2: acc.m2 + cat.m2,
+        m3: acc.m3 + cat.m3,
+        kg: acc.kg + cat.kg,
+      }),
+      { totalRegistros: 0, ml: 0, m2: 0, m3: 0, kg: 0 },
+    )
+  }, [
+    state.estadisticas?.totales,
+    state.filtros,
+    state.filtrosCargados,
+    state.porCategoriaPeriodo,
+  ])
 
   if (state.isLoadingDashboard && !totales) {
     return (

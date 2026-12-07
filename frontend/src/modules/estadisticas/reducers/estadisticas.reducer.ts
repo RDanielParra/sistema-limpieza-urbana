@@ -11,6 +11,7 @@ export const INITIAL_ESTADISTICAS_STATE: EstadisticasState = {
   categorias: [],
   disponibilidad: EMPTY_DISPONIBILIDAD_TEMPORAL,
   estadisticas: null,
+  porCategoriaPeriodo: [],
   registros: [],
   metricaActiva: 'kg',
   modoSerie: 'mes',
@@ -80,10 +81,21 @@ export function estadisticasReducer(
         action.payload.filtros,
         action.payload.estadisticas,
       )
+      const hasCategoryFilter = Boolean(
+        action.payload.filtros.categoriaIds &&
+          action.payload.filtros.categoriaIds.length > 0,
+      )
+      const nextPorCategoriaPeriodo =
+        action.payload.porCategoriaPeriodo ??
+        (!hasCategoryFilter
+          ? action.payload.estadisticas.porCategoria
+          : state.porCategoriaPeriodo)
+
       return {
         ...state,
         filtrosCargados: action.payload.filtros,
         estadisticas: action.payload.estadisticas,
+        porCategoriaPeriodo: nextPorCategoriaPeriodo,
         registros: action.payload.registros,
         disponibilidad: action.payload.disponibilidad ?? state.disponibilidad,
         modoSerie: adaptive.recommendedModo,

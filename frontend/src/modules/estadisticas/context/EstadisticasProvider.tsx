@@ -10,6 +10,7 @@ import {
   buildDisponibilidadTemporal,
   countActiveFilters,
   type EstadisticasFiltroQuery,
+  type EstadisticasResponse,
   type MetricaEstadistica,
   type SerieTemporalModo,
 } from '../models/estadisticas.model'
@@ -34,7 +35,32 @@ function formatCurrentTimeLabel(): string {
   })
 }
 
-const CATEGORY_TOGGLE_DEBOUNCE_MS = 180
+const DASHBOARD_CACHE_TTL_MS = 120_000
+const DASHBOARD_CACHE_MAX_ENTRIES = 40
+
+interface DashboardCacheEntry {
+  data: EstadisticasResponse
+  storedAt: number
+}
+
+function stripCategoryFilters(
+  filtros: EstadisticasFiltroQuery,
+): EstadisticasFiltroQuery {
+  return {
+    fechaInicio: filtros.fechaInicio,
+    fechaFin: filtros.fechaFin,
+    mes: filtros.mes,
+    anio: filtros.anio,
+  }
+}
+
+function serializeFiltroKey(filtros: EstadisticasFiltroQuery): string {
+  const cats =
+    filtros.categoriaIds && filtros.categoriaIds.length > 0
+      ? [...filtros.categoriaIds].sort((a, b) => a - b).join(',')
+      : ''
+  return `${filtros.fechaInicio ?? ''}|${filtros.fechaFin ?? ''}|${filtros.mes ?? ''}|${filtros.anio ?? ''}|${cats}`
+}
 
 export function EstadisticasProvider({ children }: EstadisticasProviderProps) {
   const [state, dispatch] = useReducer(
@@ -44,15 +70,35 @@ export function EstadisticasProvider({ children }: EstadisticasProviderProps) {
 
   const dashboardAbortRef = useRef<AbortController | null>(null)
   const registrosAbortRef = useRef<AbortController | null>(null)
-  const filterDebounceRef = useRef<number | null>(null)
+  const dashboardCacheRef = useRef<Map<string, DashboardCacheEntry>>(new Map())
   const tableSectionRef = useRef<HTMLElement | null>(null)
 
-  const clearFilterDebounce = useCallback(() => {
-    if (filterDebounceRef.current !== null) {
-      window.clearTimeout(filterDebounceRef.current)
-      filterDebounceRef.current = null
-    }
-  }, [])
+  const getCachedDashboard = useCallback(
+    (key: string): EstadisticasResponse | null => {
+      const entry = dashboardCacheRef.current.get(key)
+      if (!entry) return null
+      if (Date.now() - entry.storedAt > DASHBOARD_CACHE_TTL_MS) {
+        dashboardCacheRef.current.delete(key)
+        return null
+      }
+      return entry.data
+    },
+    [],
+  )
+
+  const setCachedDashboard = useCallback(
+    (key: string, data: EstadisticasResponse) => {
+      const cache = dashboardCacheRef.current
+      if (cache.size >= DASHBOARD_CACHE_MAX_ENTRIES && !cache.has(key)) {
+        const oldestKey = cache.keys().next().value
+        if (oldestKey !== undefined) {
+          cache.delete(oldestKey)
+        }
+      }
+      cache.set(key, { data, storedAt: Date.now() })
+    },
+    [],
+  )
 
   const latestFiltrosRef = useRef<EstadisticasFiltroQuery>(state.filtros)
   const latestPageSizeRef = useRef<number>(state.tamanoPagina)
@@ -68,11 +114,44 @@ export function EstadisticasProvider({ children }: EstadisticasProviderProps) {
   const loadDashboardData = useCallback(
     async (
       filtros: EstadisticasFiltroQuery,
-      tamanoPagina: number,
+      _tamanoPagina: number,
       refreshDisponibilidad = false,
     ) => {
       dashboardAbortRef.current?.abort()
       registrosAbortRef.current?.abort()
+
+      const hasCategoryFilter = Boolean(
+        filtros.categoriaIds && filtros.categoriaIds.length > 0,
+      )
+      const cacheKey = serializeFiltroKey(filtros)
+      const temporalFiltros = stripCategoryFilters(filtros)
+      const temporalKey = serializeFiltroKey(temporalFiltros)
+
+      if (!refreshDisponibilidad) {
+        const cached = getCachedDashboard(cacheKey)
+        if (cached) {
+          const cachedTemporal = hasCategoryFilter
+            ? getCachedDashboard(temporalKey)
+            : cached
+          if (!hasCategoryFilter || cachedTemporal) {
+            const hasActiveFilters = countActiveFilters(filtros) > 0
+            dispatch({
+              type: 'FETCH_DASHBOARD_SUCCESS',
+              payload: {
+                filtros,
+                estadisticas: cached,
+                porCategoriaPeriodo: cachedTemporal?.porCategoria,
+                registros: [],
+                disponibilidad: !hasActiveFilters
+                  ? buildDisponibilidadTemporal(cached)
+                  : undefined,
+                updatedAt: formatCurrentTimeLabel(),
+              },
+            })
+            return
+          }
+        }
+      }
 
       const controller = new AbortController()
       dashboardAbortRef.current = controller
@@ -81,14 +160,21 @@ export function EstadisticasProvider({ children }: EstadisticasProviderProps) {
 
       try {
         const hasActiveFilters = countActiveFilters(filtros) > 0
-        const [estadisticas, registros, estadisticasGlobales] =
+        const cachedTemporal = !refreshDisponibilidad
+          ? getCachedDashboard(temporalKey)
+          : null
+        const needsTemporalBreakdown = hasCategoryFilter && !cachedTemporal
+
+        const [estadisticas, estadisticasTemporal, estadisticasGlobales] =
           await Promise.all([
             estadisticasService.obtenerEstadisticas(filtros, {
               signal: controller.signal,
             }),
-            estadisticasService.listarRegistros(filtros, tamanoPagina, 0, {
-              signal: controller.signal,
-            }),
+            needsTemporalBreakdown
+              ? estadisticasService.obtenerEstadisticas(temporalFiltros, {
+                  signal: controller.signal,
+                })
+              : Promise.resolve(cachedTemporal),
             refreshDisponibilidad && hasActiveFilters
               ? estadisticasService.obtenerEstadisticas(
                   {},
@@ -98,6 +184,14 @@ export function EstadisticasProvider({ children }: EstadisticasProviderProps) {
           ])
 
         if (controller.signal.aborted) return
+
+        setCachedDashboard(cacheKey, estadisticas)
+        if (estadisticasTemporal && hasCategoryFilter) {
+          setCachedDashboard(temporalKey, estadisticasTemporal)
+        }
+        if (estadisticasGlobales) {
+          setCachedDashboard(serializeFiltroKey({}), estadisticasGlobales)
+        }
 
         const disponibilidad = !hasActiveFilters
           ? buildDisponibilidadTemporal(estadisticas)
@@ -110,7 +204,10 @@ export function EstadisticasProvider({ children }: EstadisticasProviderProps) {
           payload: {
             filtros,
             estadisticas,
-            registros,
+            porCategoriaPeriodo: hasCategoryFilter
+              ? estadisticasTemporal?.porCategoria
+              : estadisticas.porCategoria,
+            registros: [],
             disponibilidad,
             updatedAt: formatCurrentTimeLabel(),
           },
@@ -126,7 +223,7 @@ export function EstadisticasProvider({ children }: EstadisticasProviderProps) {
         dispatch({ type: 'FETCH_DASHBOARD_ERROR', payload: message })
       }
     },
-    [],
+    [getCachedDashboard, setCachedDashboard],
   )
 
   useEffect(() => {
@@ -153,29 +250,26 @@ export function EstadisticasProvider({ children }: EstadisticasProviderProps) {
     void loadDashboardData({}, INITIAL_ESTADISTICAS_STATE.tamanoPagina)
 
     return () => {
-      clearFilterDebounce()
       categoriasController.abort()
       dashboardAbortRef.current?.abort()
       registrosAbortRef.current?.abort()
     }
-  }, [clearFilterDebounce, loadDashboardData])
+  }, [loadDashboardData])
 
   const applyFilters = useCallback(
     async (filtros: EstadisticasFiltroQuery) => {
-      clearFilterDebounce()
       latestFiltrosRef.current = filtros
       dispatch({ type: 'APPLY_FILTERS', payload: filtros })
       await loadDashboardData(filtros, latestPageSizeRef.current)
     },
-    [clearFilterDebounce, loadDashboardData],
+    [loadDashboardData],
   )
 
   const resetFilters = useCallback(async () => {
-    clearFilterDebounce()
     latestFiltrosRef.current = {}
     dispatch({ type: 'RESET_FILTERS' })
     await loadDashboardData({}, latestPageSizeRef.current)
-  }, [clearFilterDebounce, loadDashboardData])
+  }, [loadDashboardData])
 
   const toggleCategoryFilter = useCallback(
     async (categoriaId: number) => {
@@ -190,26 +284,21 @@ export function EstadisticasProvider({ children }: EstadisticasProviderProps) {
         categoriaIds: nextIds.length > 0 ? nextIds : undefined,
       }
 
-      clearFilterDebounce()
       latestFiltrosRef.current = nextFiltros
       dispatch({ type: 'APPLY_FILTERS', payload: nextFiltros })
-
-      filterDebounceRef.current = window.setTimeout(() => {
-        filterDebounceRef.current = null
-        void loadDashboardData(nextFiltros, latestPageSizeRef.current)
-      }, CATEGORY_TOGGLE_DEBOUNCE_MS)
+      await loadDashboardData(nextFiltros, latestPageSizeRef.current)
     },
-    [clearFilterDebounce, loadDashboardData],
+    [loadDashboardData],
   )
 
   const refreshDashboard = useCallback(async () => {
-    clearFilterDebounce()
+    dashboardCacheRef.current.clear()
     await loadDashboardData(
       latestFiltrosRef.current,
       latestPageSizeRef.current,
       true,
     )
-  }, [clearFilterDebounce, loadDashboardData])
+  }, [loadDashboardData])
 
   const scrollToRegistros = useCallback(() => {
     tableSectionRef.current?.scrollIntoView({
