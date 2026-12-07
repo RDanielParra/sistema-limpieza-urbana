@@ -7,9 +7,9 @@ import {
 
 export const INITIAL_ESTADISTICAS_STATE: EstadisticasState = {
   filtros: {},
+  filtrosCargados: null,
   categorias: [],
   disponibilidad: EMPTY_DISPONIBILIDAD_TEMPORAL,
-  filtrosCargados: {},
   estadisticas: null,
   registros: [],
   metricaActiva: 'kg',
@@ -77,7 +77,7 @@ export function estadisticasReducer(
 
     case 'FETCH_DASHBOARD_SUCCESS': {
       const adaptive = getAdaptiveSeriesConfig(
-        state.filtros,
+        action.payload.filtros,
         action.payload.estadisticas,
       )
       return {
