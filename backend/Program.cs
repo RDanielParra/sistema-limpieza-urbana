@@ -114,7 +114,7 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddSingleton<IDbConnectionFactory, NpgsqlConnectionFactory>();
 builder.Services.AddSingleton<IUserAuthCacheService, UserAuthCacheService>();
 builder.Services.AddSingleton<IEstadisticasCacheService, EstadisticasCacheService>();
-builder.Services.AddScoped<IAnalistaScopeService, AnalistaScopeService>();
+builder.Services.AddSingleton<IAnalistaScopeService, AnalistaScopeService>();
 builder.Services.AddScoped<IJwtService, JwtService>();
 builder.Services.AddScoped<IExcelPreviewService, ExcelPreviewService>();
 builder.Services.AddScoped<IReportesPersistenceService, ReportesPersistenceService>();
