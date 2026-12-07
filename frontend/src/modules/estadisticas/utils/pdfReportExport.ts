@@ -41,7 +41,7 @@ export async function exportEstadisticasPdf(
   estadisticas: EstadisticasResponse,
   filtros: EstadisticasFiltroQuery,
   metricaActiva: MetricaEstadistica,
-  periodoLabel = describePeriodoHumano(filtros),
+  alcanceNota?: string | null,
 ): Promise<void> {
   const doc = new jsPDF({
     orientation: 'portrait',
@@ -61,6 +61,7 @@ export async function exportEstadisticasPdf(
   const margin = 14
   const contentW = pageW - margin * 2
   const isDemo = isDemoModeActive()
+  const periodoLabel = describePeriodoHumano(filtros)
   const metricaConfig = getMetricaConfig(metricaActiva)
   const fechaEmision = new Date().toLocaleString('es-MX', {
     day: '2-digit',
@@ -128,11 +129,21 @@ export async function exportEstadisticasPdf(
       y + 13,
     )
 
+    let headerBottom = y + 15.5
+    if (alcanceNota) {
+      doc.setFont('helvetica', 'italic')
+      doc.setFontSize(7.5)
+      doc.setTextColor(...secondaryRgb)
+      const scopeLines = doc.splitTextToSize(`Alcance aplicado: ${alcanceNota}`, contentW)
+      doc.text(scopeLines[0], margin, y + 17.5)
+      headerBottom = y + 19.5
+    }
+
     doc.setDrawColor(...borderRgb)
     doc.setLineWidth(0.3)
-    doc.line(margin, y + 15.5, pageW - margin, y + 15.5)
+    doc.line(margin, headerBottom, pageW - margin, headerBottom)
 
-    return y + 20
+    return headerBottom + 4.5
   }
 
   // =========================================================================
@@ -141,7 +152,7 @@ export async function exportEstadisticasPdf(
   let y = drawPageHeader('Resumen e Indicadores')
 
   // Bloque "En resumen" (borde fino izquierdo, fondo blanco)
-  const summaryText = buildExecutiveSummaryText(estadisticas, filtros, periodoLabel)
+  const summaryText = buildExecutiveSummaryText(estadisticas, filtros)
   const summaryLines = doc.splitTextToSize(summaryText, contentW - 8)
   const summaryBoxH = summaryLines.length * 4.4 + 8
 
