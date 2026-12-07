@@ -342,13 +342,14 @@ public sealed class UsuariosController : ControllerBase
             return NotFound(new { mensaje = $"No se encontró el usuario con id {id}." });
         }
 
+        _authCache.Invalidate(id);
+
         if (string.Equals(actualizado.Rol, "Analista", StringComparison.Ordinal))
         {
             var scope = await _analistaScope.ObtenerAlcanceAsync(id);
             actualizado.CategoriasPermitidasIds = scope.CategoriasPermitidasIds;
         }
 
-        _authCache.Invalidate(id);
         await _analistaScope.InvalidarCacheAsync(id);
         _logger.LogInformation(
             "Usuario #{ActorId} cambió estado de cuenta #{TargetId} ('{Username}') a activo={Activo}",

@@ -13,8 +13,9 @@ public interface IUserAuthCacheService
 
 /// <summary>
 /// Coordina la lectura/escritura de la caché de estado de autenticación por usuario
-/// usando un contador de época por usuario protegido por bloqueo, evitando que una
-/// lectura de BD iniciada antes de una revocación publique un estado obsoleto después.
+/// usando <see cref="UserCacheGate.Auth"/> (compartido con las mutaciones de cuenta)
+/// y un contador de época por usuario, evitando que una validación JWT concurrente
+/// acepte una entrada previa al cambio o publique una lectura obsoleta tras una revocación.
 /// </summary>
 public sealed class UserAuthCacheService : IUserAuthCacheService
 {
@@ -30,6 +31,7 @@ public sealed class UserAuthCacheService : IUserAuthCacheService
 
     public async Task<UserAuthState> GetOrLoadAsync(int userId, Func<Task<UserAuthState>> loader)
     {
+        using var authLock = await UserCacheGate.Auth.EnterAsync(userId);
         var key = BuildKey(userId);
         var gate = _gates.GetOrAdd(userId, _ => new UserGate());
 
