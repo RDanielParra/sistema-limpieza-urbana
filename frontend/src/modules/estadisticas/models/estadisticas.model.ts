@@ -155,9 +155,9 @@ export interface EstadisticasFilterFormState {
 
 export interface EstadisticasState {
   filtros: EstadisticasFiltroQuery
+  filtrosCargados: EstadisticasFiltroQuery | null
   categorias: CategoriaCatalogoDto[]
   disponibilidad: DisponibilidadTemporal
-  filtrosCargados: EstadisticasFiltroQuery
   estadisticas: EstadisticasResponse | null
   registros: RegistroOperativoConsultaDto[]
   metricaActiva: MetricaEstadistica
