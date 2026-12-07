@@ -29,18 +29,15 @@ public sealed class UsuariosController : ControllerBase
 
     private readonly IDbConnectionFactory _db;
     private readonly IUserAuthCacheService _authCache;
-    private readonly IAnalistaScopeService _analistaScope;
     private readonly ILogger<UsuariosController> _logger;
 
     public UsuariosController(
         IDbConnectionFactory db,
         IUserAuthCacheService authCache,
-        IAnalistaScopeService analistaScope,
         ILogger<UsuariosController> logger)
     {
         _db = db;
         _authCache = authCache;
-        _analistaScope = analistaScope;
         _logger = logger;
     }
 
@@ -286,7 +283,6 @@ public sealed class UsuariosController : ControllerBase
             actualizado.CategoriasPermitidasIds = categoriasLimpias;
 
             _authCache.Invalidate(id);
-            await _analistaScope.InvalidarCacheAsync(id);
 
             _logger.LogInformation(
                 "Usuario #{ActorId} editó cuenta #{TargetId} ('{Username}', rol {RolAnterior}->{RolNuevo}, passwordActualizada={CambioPassword})",
@@ -342,14 +338,7 @@ public sealed class UsuariosController : ControllerBase
             return NotFound(new { mensaje = $"No se encontró el usuario con id {id}." });
         }
 
-        if (string.Equals(actualizado.Rol, "Analista", StringComparison.Ordinal))
-        {
-            var scope = await _analistaScope.ObtenerAlcanceAsync(id);
-            actualizado.CategoriasPermitidasIds = scope.CategoriasPermitidasIds;
-        }
-
         _authCache.Invalidate(id);
-        await _analistaScope.InvalidarCacheAsync(id);
         _logger.LogInformation(
             "Usuario #{ActorId} cambió estado de cuenta #{TargetId} ('{Username}') a activo={Activo}",
             currentUserId, id, actualizado.Username, actualizado.Activo);

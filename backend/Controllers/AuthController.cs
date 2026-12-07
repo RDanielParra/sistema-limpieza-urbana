@@ -16,21 +16,21 @@ public sealed class AuthController : ControllerBase
 {
     private readonly IDbConnectionFactory _db;
     private readonly IJwtService _jwtService;
-    private readonly IAnalistaScopeService _analistaScope;
     private readonly IUserAuthCacheService _authCache;
+    private readonly IAnalistaScopeService _analistaScope;
     private readonly ILogger<AuthController> _logger;
 
     public AuthController(
         IDbConnectionFactory db,
         IJwtService jwtService,
-        IAnalistaScopeService analistaScope,
         IUserAuthCacheService authCache,
+        IAnalistaScopeService analistaScope,
         ILogger<AuthController> logger)
     {
         _db = db;
         _jwtService = jwtService;
-        _analistaScope = analistaScope;
         _authCache = authCache;
+        _analistaScope = analistaScope;
         _logger = logger;
     }
 
